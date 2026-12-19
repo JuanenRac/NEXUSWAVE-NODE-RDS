@@ -1,0 +1,14 @@
+{
+  "inputs": [
+    "Programme data",
+    "Server over MQTT"
+  ],
+  "repository": "NEXUSWAVE-NODE-RDS",
+  "modules": [
+    "Data profiles",
+    "Group scheduler"
+  ],
+  "outputs": [
+    "RDS subcarrier data"
+  ]
+}
