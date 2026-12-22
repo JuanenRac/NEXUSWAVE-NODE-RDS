@@ -7,6 +7,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <string>
 
 #include "rds_profile.hpp"
@@ -47,8 +48,18 @@ struct RdsStation {
     bool tp = false;            // traffic programme
     bool ta = false;            // traffic announcement in progress
     bool music = true;          // music/speech switch
-    std::uint8_t di = 0;        // decoder identification, four bits
+    bool stereo = true;         // the MPX signal is stereo: sets the stereo bit of the decoder identification
+    std::optional<std::uint8_t> di;  // decoder identification, four bits; when set by the operator it is used as given
 };
+
+// Decoder identification actually sent. Bit 3 (sent with segment 0) is the stereo bit. Unless the operator fixes
+// the value, it is derived from the signal: stereo gives 1000, mono gives 0000. A fixed value always wins.
+inline std::uint8_t rds_decoder_identification(const RdsStation& station) {
+    if (station.di.has_value()) {
+        return static_cast<std::uint8_t>(*station.di & 0x0FU);
+    }
+    return station.stereo ? 0x08U : 0x00U;
+}
 
 struct RdsGroup {
     std::array<std::uint16_t, 4> info{};
@@ -63,7 +74,7 @@ inline RdsGroup rds_group_0a(const RdsStation& station, int segment) {
     const int s = segment & 3;
     RdsGroup group;
     group.segment = s;
-    const unsigned di_bit = (station.di >> (3 - s)) & 1U;
+    const unsigned di_bit = (static_cast<unsigned>(rds_decoder_identification(station)) >> (3 - s)) & 1U;
     group.info[0] = station.pi;
     group.info[1] = static_cast<std::uint16_t>((0U << 12) | (0U << 11) | ((station.tp ? 1U : 0U) << 10) |
                                                ((station.pty & 0x1FU) << 5) | ((station.ta ? 1U : 0U) << 4) |

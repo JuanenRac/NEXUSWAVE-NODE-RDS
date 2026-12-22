@@ -33,6 +33,7 @@ static RdsStation make_station() {
     RdsStation station;
     station.pi = 0x1234;
     station.ps = "NEXUSWAV";
+    station.stereo = false;  // these tests pin the coder with a fixed decoder identification of zero
     return station;
 }
 
