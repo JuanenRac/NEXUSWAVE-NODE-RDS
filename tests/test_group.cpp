@@ -25,6 +25,7 @@ static RdsStation make_station() {
     RdsStation station;
     station.pi = 0x1234;
     station.ps = "NEXUSWAV";
+    station.stereo = false;  // these tests pin the coder with a fixed decoder identification of zero
     return station;
 }
 
@@ -188,9 +189,47 @@ static void test_bits_above_the_block_are_ignored() {
 static void test_default_station_group() {
     const RdsGroup group = nexuswave::rds_group_0a(RdsStation{}, 0);
     CHECK(group.info[0] == 0x0000);
-    CHECK(group.info[1] == 0x0008);  // only the music flag
+    CHECK(group.info[1] == 0x000C);  // the music flag and the stereo bit derived from the default (stereo) signal
     CHECK(group.info[2] == 0xE0CD);
     CHECK(group.info[3] == 0x2020);  // two spaces
+}
+
+static int decoder_bits(const RdsStation& station) {
+    int bits = 0;
+    for (int segment = 0; segment < 4; ++segment) {
+        bits = (bits << 1) | ((nexuswave::rds_group_0a(station, segment).info[1] >> 2) & 1);
+    }
+    return bits;
+}
+
+static void test_decoder_identification_is_derived_from_the_stereo_signal() {
+    RdsStation station;  // nothing configured: the signal is stereo
+    CHECK(!station.di.has_value());
+    CHECK(decoder_bits(station) == 0x8);
+    CHECK(nexuswave::rds_decoder_identification(station) == 0x8);
+    station.stereo = false;
+    CHECK(decoder_bits(station) == 0x0);
+    // A value fixed by the operator wins over the signal, both ways.
+    station.stereo = true;
+    station.di = 0;
+    CHECK(decoder_bits(station) == 0x0);
+    station.stereo = false;
+    station.di = 0xF;
+    CHECK(decoder_bits(station) == 0xF);
+    station.di = 0x4;
+    CHECK(decoder_bits(station) == 0x4);
+}
+
+static void test_traffic_announcement_is_not_blocked_by_the_traffic_programme_flag() {
+    RdsStation station;
+    station.tp = false;
+    station.ta = true;
+    nexuswave::PsSequencer sequencer(station);
+    for (int i = 0; i < 4; ++i) {
+        const std::uint16_t b = sequencer.next().info[1];
+        CHECK(((b >> 10) & 1) == 0);
+        CHECK(((b >> 4) & 1) == 1);
+    }
 }
 
 static void test_all_flags_set_in_the_last_segment() {
@@ -305,6 +344,8 @@ int main() {
     test_zero_information_gives_the_offset_word();
     test_bits_above_the_block_are_ignored();
     test_default_station_group();
+    test_decoder_identification_is_derived_from_the_stereo_signal();
+    test_traffic_announcement_is_not_blocked_by_the_traffic_programme_flag();
     test_all_flags_set_in_the_last_segment();
     test_programme_type_is_masked_to_five_bits();
     test_decoder_bit_follows_the_segment();
