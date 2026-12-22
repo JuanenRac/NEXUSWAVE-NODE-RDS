@@ -2,6 +2,7 @@
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 
 #include <cstdio>
+#include <string>
 
 #include "../core/rds_profile.hpp"
 
@@ -14,7 +15,42 @@ static int failures = 0;
         } \
     } while (false)
 
+static void test_programme_service_lengths() {
+    CHECK(nexuswave::programme_service("") == std::string(8, ' '));
+    CHECK(nexuswave::programme_service("ABCDEFGH") == "ABCDEFGH");
+    CHECK(nexuswave::programme_service("ABCDEFGHI") == "ABCDEFGH");
+    CHECK(nexuswave::programme_service("A") == "A       ");
+}
+
+static void test_profile_group_matrix() {
+    using nexuswave::profile_sends;
+    using nexuswave::RdsProfile;
+    CHECK(profile_sends(RdsProfile::kBasic, 0));
+    CHECK(profile_sends(RdsProfile::kAdvanced, 0));
+    CHECK(profile_sends(RdsProfile::kFull, 0));
+    CHECK(!profile_sends(RdsProfile::kBasic, 2));
+    CHECK(profile_sends(RdsProfile::kAdvanced, 2));
+    CHECK(profile_sends(RdsProfile::kFull, 2));
+    CHECK(!profile_sends(RdsProfile::kBasic, 4));
+    CHECK(!profile_sends(RdsProfile::kAdvanced, 4));
+    CHECK(profile_sends(RdsProfile::kFull, 4));
+}
+
+static void test_unknown_group_types_are_never_sent() {
+    using nexuswave::profile_sends;
+    using nexuswave::RdsProfile;
+    const int types[] = {-1, 1, 3, 5, 15, 31, 100};
+    for (const int type : types) {
+        CHECK(!profile_sends(RdsProfile::kBasic, type));
+        CHECK(!profile_sends(RdsProfile::kAdvanced, type));
+        CHECK(!profile_sends(RdsProfile::kFull, type));
+    }
+}
+
 int main() {
+    test_programme_service_lengths();
+    test_profile_group_matrix();
+    test_unknown_group_types_are_never_sent();
     CHECK(nexuswave::programme_service("NEXUS") == "NEXUS   ");
     CHECK(nexuswave::programme_service("LONGSTATIONNAME") == "LONGSTAT");
     CHECK(nexuswave::profile_sends(nexuswave::RdsProfile::kBasic, 0));
