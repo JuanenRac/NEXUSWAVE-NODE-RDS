@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- The common base of the nodes, copied from NEXUSWAVE-FIRMWARE: settings that are kept, identity and status, signed updates by direct package or from GitHub (both off by default) and rollback, with tests on a simulated node (`docs/NODE_BASICS.md`). Nothing has been tried on hardware.
+- Build workflow that packs the ESP32-P4 image unsigned (candidate chip; no network is brought up and it has not run on a board).
+
 ## [0.0.2] - First release
 
 - README (eight languages) and `docs/RDS_PROFILES.md`: state the node's own group 0A coder and programme name sequencer, not yet run over the AUDIO-DSP engine and not decoded by any receiver.
