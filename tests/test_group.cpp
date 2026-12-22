@@ -89,7 +89,7 @@ static void test_group_fields() {
     CHECK(((b >> 3) & 1) == 0);            // speech
     CHECK(((b >> 2) & 1) == 1);            // decoder identification bit of this segment
     CHECK((b & 3) == 1);                   // segment address
-    CHECK(group.info[3] == ((static_cast<std::uint16_t>('E') << 8) | 'X'));
+    CHECK(group.info[3] == ((static_cast<std::uint16_t>('X') << 8) | 'U'));
     CHECK(nexuswave::rds_group_0a(station, 0).info[1] != b);
 }
 
