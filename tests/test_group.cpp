@@ -161,6 +161,134 @@ static void test_name_change_waits_for_the_next_cycle() {
     CHECK(sequencer.next().info[3] == ((static_cast<std::uint16_t>('O') << 8) | 'T'));
 }
 
+static std::uint16_t chars(char first, char second) {
+    return static_cast<std::uint16_t>((static_cast<unsigned char>(first) << 8) | static_cast<unsigned char>(second));
+}
+
+static void test_remainder_edges() {
+    CHECK(nexuswave::rds_remainder(0, 26) == 0);
+    CHECK(nexuswave::rds_remainder(0x2AB, 10) == 0x2AB);  // fewer than eleven bits: nothing to divide
+    CHECK(nexuswave::rds_remainder(0x5B9, 11) == 0);      // the generator itself
+    CHECK(nexuswave::rds_remainder(0x400, 11) == 0x1B9);  // 0x400 xor 0x5B9
+    CHECK(nexuswave::rds_remainder(nexuswave::kRdsGenerator << 5, 16) == 0);
+}
+
+static void test_zero_information_gives_the_offset_word() {
+    CHECK(nexuswave::rds_encode_block(0, RdsOffset::kB) == 0x198U);
+    CHECK(nexuswave::rds_encode_block(0, RdsOffset::kC) == 0x168U);
+    CHECK(nexuswave::rds_encode_block(0, RdsOffset::kCPrime) == 0x350U);
+    CHECK(nexuswave::rds_encode_block(0, RdsOffset::kD) == 0x1B4U);
+}
+
+static void test_bits_above_the_block_are_ignored() {
+    const std::uint32_t block = nexuswave::rds_encode_block(0x1234, RdsOffset::kA);
+    CHECK(nexuswave::rds_block_valid(block | 0xFC000000U, RdsOffset::kA));
+}
+
+static void test_default_station_group() {
+    const RdsGroup group = nexuswave::rds_group_0a(RdsStation{}, 0);
+    CHECK(group.info[0] == 0x0000);
+    CHECK(group.info[1] == 0x0008);  // only the music flag
+    CHECK(group.info[2] == 0xE0CD);
+    CHECK(group.info[3] == 0x2020);  // two spaces
+}
+
+static void test_all_flags_set_in_the_last_segment() {
+    RdsStation station = make_station();
+    station.pty = 31;
+    station.tp = true;
+    station.ta = true;
+    station.music = true;
+    station.di = 0xF;
+    // TP 0x400, PTY 0x3E0, TA 0x10, music 0x8, decoder bit 0x4 and segment 3.
+    CHECK(nexuswave::rds_group_0a(station, 3).info[1] == 0x07FF);
+}
+
+static void test_programme_type_is_masked_to_five_bits() {
+    RdsStation station = make_station();
+    station.pty = 0xFF;
+    station.music = false;
+    CHECK(nexuswave::rds_group_0a(station, 0).info[1] == 0x03E0);  // nothing spills into the TP bit
+}
+
+static void test_decoder_bit_follows_the_segment() {
+    RdsStation station = make_station();
+    station.di = 0xA;  // 1010: segments 0 and 2 carry a one
+    CHECK(((nexuswave::rds_group_0a(station, 0).info[1] >> 2) & 1) == 1);
+    CHECK(((nexuswave::rds_group_0a(station, 1).info[1] >> 2) & 1) == 0);
+    CHECK(((nexuswave::rds_group_0a(station, 2).info[1] >> 2) & 1) == 1);
+    CHECK(((nexuswave::rds_group_0a(station, 3).info[1] >> 2) & 1) == 0);
+    station.di = 0xF0;  // only the low four bits are used
+    for (int segment = 0; segment < 4; ++segment) {
+        CHECK(((nexuswave::rds_group_0a(station, segment).info[1] >> 2) & 1) == 0);
+    }
+}
+
+static void test_pi_and_filler_are_the_same_in_every_segment() {
+    for (int segment = 0; segment < 4; ++segment) {
+        const RdsGroup group = nexuswave::rds_group_0a(make_station(), segment);
+        CHECK(group.info[0] == 0x1234);
+        CHECK(group.info[2] == 0xE0CD);
+    }
+}
+
+static void test_negative_segment_wraps() {
+    CHECK(nexuswave::rds_group_0a(make_station(), -1).segment == 3);
+    CHECK(nexuswave::rds_group_0a(make_station(), -1).blocks[3] == nexuswave::rds_group_0a(make_station(), 3).blocks[3]);
+}
+
+static void test_name_length_and_bytes() {
+    RdsStation station = make_station();
+    station.ps = "NEXUSWAVE";  // one too long
+    CHECK(nexuswave::rds_group_0a(station, 3).info[3] == chars('A', 'V'));
+    station.ps = "";
+    CHECK(nexuswave::rds_group_0a(station, 2).info[3] == 0x2020);
+    station.ps = std::string(1, static_cast<char>(0xE9)) + "BCDEFGH";  // a byte above 0x7F is sent as it is
+    CHECK(nexuswave::rds_group_0a(station, 0).info[3] == 0xE942);
+}
+
+static void test_name_set_before_the_first_group_applies_at_once() {
+    PsSequencer sequencer(make_station());
+    RdsStation changed = make_station();
+    changed.ps = "OTHERNAM";
+    sequencer.set_station(changed);
+    CHECK(sequencer.next().info[3] == chars('O', 'T'));
+}
+
+static void test_last_change_in_a_cycle_wins() {
+    PsSequencer sequencer(make_station());
+    CHECK(sequencer.next().info[3] == chars('N', 'E'));
+    RdsStation first = make_station();
+    first.ps = "AAAAAAAA";
+    sequencer.set_station(first);
+    RdsStation second = make_station();
+    second.ps = "BBBBBBBB";
+    sequencer.set_station(second);
+    CHECK(sequencer.next().info[3] == chars('X', 'U'));
+    CHECK(sequencer.next().info[3] == chars('S', 'W'));
+    CHECK(sequencer.next().info[3] == chars('A', 'V'));
+    CHECK(sequencer.next().info[3] == chars('B', 'B'));
+}
+
+static void test_identification_change_also_waits_for_the_next_cycle() {
+    PsSequencer sequencer(make_station());
+    CHECK(sequencer.next().info[0] == 0x1234);
+    RdsStation changed = make_station();
+    changed.pi = 0x4321;
+    sequencer.set_station(changed);
+    for (int i = 0; i < 3; ++i) {
+        CHECK(sequencer.next().info[0] == 0x1234);
+    }
+    CHECK(sequencer.next().info[0] == 0x4321);
+}
+
+static void test_sequencer_keeps_cycling() {
+    PsSequencer sequencer(make_station());
+    for (int i = 0; i < 100; ++i) {
+        CHECK(sequencer.next_segment() == i % 4);
+        CHECK(sequencer.next().segment == i % 4);
+    }
+}
 int main() {
     test_known_vectors();
     test_blocks_are_valid_only_in_their_position();
@@ -173,6 +301,20 @@ int main() {
     test_bits();
     test_sequencer_cycles_and_rebuilds_the_name();
     test_name_change_waits_for_the_next_cycle();
+    test_remainder_edges();
+    test_zero_information_gives_the_offset_word();
+    test_bits_above_the_block_are_ignored();
+    test_default_station_group();
+    test_all_flags_set_in_the_last_segment();
+    test_programme_type_is_masked_to_five_bits();
+    test_decoder_bit_follows_the_segment();
+    test_pi_and_filler_are_the_same_in_every_segment();
+    test_negative_segment_wraps();
+    test_name_length_and_bytes();
+    test_name_set_before_the_first_group_applies_at_once();
+    test_last_change_in_a_cycle_wins();
+    test_identification_change_also_waits_for_the_next_cycle();
+    test_sequencer_keeps_cycling();
     std::printf("%d failure(s)\n", failures);
     return failures == 0 ? 0 : 1;
 }
