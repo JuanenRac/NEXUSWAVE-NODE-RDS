@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.0.2] - First release
+
 - README (eight languages) and `docs/RDS_PROFILES.md`: state the node's own group 0A coder and programme name sequencer, not yet run over the AUDIO-DSP engine and not decoded by any receiver.
 - RDS block coding in the portable core (`core/rds_group.hpp`): the 10-bit checkword with its offset words, block validation by syndrome and group 0A (programme service name, two characters per group, traffic and music flags, decoder identification bit per segment). Simulated only: the bit stream has not been checked against a real receiver.
 - A programme name sequencer that cycles the four segments and applies a change of name only at the start of the next cycle, so two names are never mixed in one cycle.
