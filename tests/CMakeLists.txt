@@ -8,7 +8,9 @@ add_compile_options(-Wall -Wextra -Wpedantic -Werror)
 
 add_executable(test_core test_core.cpp)
 add_executable(test_group test_group.cpp)
+add_executable(test_edges test_edges.cpp)
 
 enable_testing()
 add_test(NAME core COMMAND test_core)
 add_test(NAME group COMMAND test_group)
+add_test(NAME edges COMMAND test_edges)
