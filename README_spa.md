@@ -31,13 +31,13 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**Dónde está:** la versión 0.0.1 es un esqueleto. Lo que existe es una estructura mínima con sus pruebas; las funciones descritas abajo están previstas. Nada se ha probado en hardware real.
+**Dónde está:** versión 0.0.1. Además del esqueleto hay unas primeras piezas que funcionan, probadas solo con pruebas automáticas en un PC; el resto de las funciones de abajo están previstas. Nada se ha probado en hardware real.
 
 ## Resumen
 
 NEXUSWAVE es una plataforma modular de nodos, subsistemas y herramientas para generar, procesar, distribuir, supervisar y controlar radiodifusión FM analógica. Trabaja con MPX en banda base; no genera ni amplifica RF.
 
-Generación RDS como equipo propio o como subsistema de otro nodo, con perfiles de datos básico, avanzado y completo sobre un único motor que vive en AUDIO-DSP. La plataforma no está elegida.
+Generación RDS como equipo propio o como subsistema de otro nodo, con perfiles de datos básico, avanzado y completo sobre un único motor que vive en AUDIO-DSP. La plataforma no está elegida. Hoy tiene, probado solo con pruebas en el PC: los tres perfiles de datos, la codificación de bloques del grupo 0A y un secuenciador del nombre del programa. Este codificador es propio del nodo, no el motor de AUDIO-DSP, y ningún receptor lo ha decodificado.
 
 ## Estado del proyecto
 
@@ -45,8 +45,8 @@ Generación RDS como equipo propio o como subsistema de otro nodo, con perfiles 
 
 | Área | Estado | Qué significa aquí |
 |---|---|---|
-| Software | 🟠 | Esqueleto mínimo; las funciones previstas no están escritas. |
-| Pruebas | 🟠 | Las pruebas cubren solo el esqueleto. |
+| Software | 🟠 | Escrito en parte: existen las primeras piezas; el resto de las funciones previstas no está escrito. |
+| Pruebas | 🟠 | Pruebas automáticas en un PC con datos inventados; sin equipos reales. |
 | Hardware | 🔴 | Nada ha funcionado en hardware real. |
 | Documentación | 🟠 | Ocho README y primeras notas; crecerá con el código. |
 
