@@ -189,7 +189,8 @@ static void test_bits_above_the_block_are_ignored() {
 static void test_default_station_group() {
     const RdsGroup group = nexuswave::rds_group_0a(RdsStation{}, 0);
     CHECK(group.info[0] == 0x0000);
-    CHECK(group.info[1] == 0x000C);  // the music flag and the stereo bit derived from the default (stereo) signal
+    CHECK(group.info[1] == 0x0008);  // the music flag; the stereo bit travels with segment 3
+    CHECK(nexuswave::rds_group_0a(RdsStation{}, 3).info[1] == 0x000F);
     CHECK(group.info[2] == 0xE0CD);
     CHECK(group.info[3] == 0x2020);  // two spaces
 }
@@ -205,8 +206,8 @@ static int decoder_bits(const RdsStation& station) {
 static void test_decoder_identification_is_derived_from_the_stereo_signal() {
     RdsStation station;  // nothing configured: the signal is stereo
     CHECK(!station.di.has_value());
-    CHECK(decoder_bits(station) == 0x8);
-    CHECK(nexuswave::rds_decoder_identification(station) == 0x8);
+    CHECK(decoder_bits(station) == 0x1);
+    CHECK(nexuswave::rds_decoder_identification(station) == 0x1);
     station.stereo = false;
     CHECK(decoder_bits(station) == 0x0);
     // A value fixed by the operator wins over the signal, both ways.

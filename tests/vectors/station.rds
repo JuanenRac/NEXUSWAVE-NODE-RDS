@@ -1,0 +1,26 @@
+nexuswave-rds=1
+pi=C201
+ps=NEXUS FM
+ps_mode=static
+scroll_text=
+scroll_step=1
+scroll_repeat=2
+radiotext=Canción del día: música=sí
+pty=10
+tp=1
+ta=0
+music=1
+stereo=1
+artificial_head=0
+compressed=0
+dynamic_pty=0
+af=87.6,98.7,107.9
+clock=1
+clock_offset=2
+eon.pi=C202
+eon.ps=TRAFICO
+eon.tp=1
+eon.ta=0
+eon.pty=3
+eon.af=89.1,90.0
+eon.map=98.7>99.1

@@ -15,6 +15,12 @@ add_test(NAME core COMMAND test_core)
 add_test(NAME group COMMAND test_group)
 add_test(NAME edges COMMAND test_edges)
 
+# Every group against the field layout of the standard, the settings and the scheduler. The same vector file is read
+# by the tests of NEXUSWAVE-STUDIO.
+add_executable(test_rds_full test_rds_full.cpp)
+target_compile_definitions(test_rds_full PRIVATE RDS_VECTOR_FILE="${CMAKE_CURRENT_SOURCE_DIR}/vectors/station.rds")
+add_test(NAME rds_full COMMAND test_rds_full)
+
 # The common base (copied from NEXUSWAVE-FIRMWARE, see firmware_base.lock) on a simulated node.
 add_executable(test_basics test_basics.cpp)
 target_include_directories(test_basics PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../core/base")

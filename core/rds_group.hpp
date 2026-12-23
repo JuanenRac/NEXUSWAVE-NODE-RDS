@@ -52,13 +52,14 @@ struct RdsStation {
     std::optional<std::uint8_t> di;  // decoder identification, four bits; when set by the operator it is used as given
 };
 
-// Decoder identification actually sent. Bit 3 (sent with segment 0) is the stereo bit. Unless the operator fixes
-// the value, it is derived from the signal: stereo gives 1000, mono gives 0000. A fixed value always wins.
+// Decoder identification actually sent. The four bits are d3 dynamic programme type, d2 compressed, d1 artificial
+// head and d0 stereo; segment s carries bit d(3 - s), so the stereo bit travels with segment 3. Unless the operator
+// fixes the value, it is derived from the signal: stereo gives 0001, mono gives 0000. A fixed value always wins.
 inline std::uint8_t rds_decoder_identification(const RdsStation& station) {
     if (station.di.has_value()) {
         return static_cast<std::uint8_t>(*station.di & 0x0FU);
     }
-    return station.stereo ? 0x08U : 0x00U;
+    return station.stereo ? 0x01U : 0x00U;
 }
 
 struct RdsGroup {
@@ -67,27 +68,35 @@ struct RdsGroup {
     int segment = 0;
 };
 
-// Group 0A with two characters of the name per group and "no alternative frequencies" in block C.
-// Segment s carries decoder identification bit (3 - s).
-inline RdsGroup rds_group_0a(const RdsStation& station, int segment) {
-    const std::string name = programme_service(station.ps);
-    const int s = segment & 3;
+// Block C of group 0A when there is no alternative frequency: the code "no AF follows" and the filler.
+constexpr std::uint16_t kRdsNoAf = 0xE0CD;
+
+// Adds the checkwords to four information words. Version B groups use offset C' for their third block.
+inline RdsGroup rds_make_group(const std::array<std::uint16_t, 4>& info, int segment = 0) {
     RdsGroup group;
-    group.segment = s;
-    const unsigned di_bit = (static_cast<unsigned>(rds_decoder_identification(station)) >> (3 - s)) & 1U;
-    group.info[0] = station.pi;
-    group.info[1] = static_cast<std::uint16_t>((0U << 12) | (0U << 11) | ((station.tp ? 1U : 0U) << 10) |
-                                               ((station.pty & 0x1FU) << 5) | ((station.ta ? 1U : 0U) << 4) |
-                                               ((station.music ? 1U : 0U) << 3) | (di_bit << 2) |
-                                               static_cast<unsigned>(s));
-    group.info[2] = 0xE0CD;  // AF count 0 and the filler code
-    group.info[3] = static_cast<std::uint16_t>((static_cast<unsigned char>(name[2 * s]) << 8) |
-                                               static_cast<unsigned char>(name[2 * s + 1]));
-    const RdsOffset offsets[4] = {RdsOffset::kA, RdsOffset::kB, RdsOffset::kC, RdsOffset::kD};
+    group.info = info;
+    group.segment = segment;
+    const bool version_b = ((info[1] >> 11) & 1U) != 0;
+    const RdsOffset offsets[4] = {RdsOffset::kA, RdsOffset::kB, version_b ? RdsOffset::kCPrime : RdsOffset::kC,
+                                  RdsOffset::kD};
     for (int i = 0; i < 4; ++i) {
         group.blocks[i] = rds_encode_block(group.info[i], offsets[i]);
     }
     return group;
+}
+
+// Group 0A with two characters of the name per group and a pair of alternative frequency codes in block C.
+// Segment s carries decoder identification bit (3 - s).
+inline RdsGroup rds_group_0a(const RdsStation& station, int segment, std::uint16_t af_pair = kRdsNoAf) {
+    const std::string name = programme_service(station.ps);
+    const int s = segment & 3;
+    const unsigned di_bit = (static_cast<unsigned>(rds_decoder_identification(station)) >> (3 - s)) & 1U;
+    const std::uint16_t b = static_cast<std::uint16_t>(((station.tp ? 1U : 0U) << 10) | ((station.pty & 0x1FU) << 5) |
+                                                      ((station.ta ? 1U : 0U) << 4) | ((station.music ? 1U : 0U) << 3) |
+                                                      (di_bit << 2) | static_cast<unsigned>(s));
+    const std::uint16_t d = static_cast<std::uint16_t>((static_cast<unsigned char>(name[2 * s]) << 8) |
+                                                      static_cast<unsigned char>(name[2 * s + 1]));
+    return rds_make_group({station.pi, b, af_pair, d}, s);
 }
 
 // The 104 bits of a group, most significant bit first.
