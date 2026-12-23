@@ -4,9 +4,15 @@
 
 ### Added
 
+- RDS settings with strict validation and their text form (`core/rds_config.hpp`, `docs/RDS.md`): PI, static or scrolling programme name, RadioText, alternative frequencies, clock time, TA, TP, PTY, music/speech, decoder identification and other networks, with the basic RDS character table (`core/rds_charset.hpp`).
+- Groups 2A, 4A, 14A and 14B and alternative frequencies of method A in 0A (`core/rds_encoder.hpp`), and a scheduler that keeps the last valid settings, rotates the groups by profile and sends nothing without settings (`core/rds_scheduler.hpp`). The full profile now includes group 14. Host tests compare the information words with the field layout of the standard (`tests/test_rds_full.cpp`). Not decoded by any receiver.
 - The common base of the nodes, copied from NEXUSWAVE-FIRMWARE: settings that are kept, identity and status, signed updates by direct package or from GitHub (both off by default) and rollback, with tests on a simulated node (`docs/NODE_BASICS.md`). Nothing has been tried on hardware.
 - Build workflow that packs the ESP32-P4 images unsigned, one per chip revision family (not run on a board).
 - Waveshare ESP32-P4-ETH: Ethernet through its IP101 PHY with DHCP or a fixed address, settings changed on the serial port, a self-test that needs the PHY to answer, and the two ways of updating wired in (both off by default). Steps to write the board in `docs/FLASHING.md`. Not tried on the board.
+
+### Fixed
+
+- The stereo bit of the decoder identification travels with segment 3 (bit d0), as the standard says. It was sent with segment 0, which receivers read as "dynamic programme type". A fixed `RdsStation::di` is used as before.
 
 ## [0.0.2] - First release
 

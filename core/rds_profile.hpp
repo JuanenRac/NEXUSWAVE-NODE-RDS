@@ -16,7 +16,7 @@ inline std::string programme_service(const std::string& name) {
     return result;
 }
 
-// Group types sent by each profile (0: basic tuning, 2: radio text, 4: clock time).
+// Group types sent by each profile (0: basic tuning, 2: radio text, 4: clock time, 14: other networks).
 inline bool profile_sends(RdsProfile profile, int group_type) {
     if (group_type == 0) {
         return true;
@@ -24,7 +24,7 @@ inline bool profile_sends(RdsProfile profile, int group_type) {
     if (group_type == 2) {
         return profile != RdsProfile::kBasic;
     }
-    return group_type == 4 && profile == RdsProfile::kFull;
+    return (group_type == 4 || group_type == 14) && profile == RdsProfile::kFull;
 }
 
 }  // namespace nexuswave

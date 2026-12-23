@@ -1,0 +1,65 @@
+# RDS settings and groups
+
+The coder follows the field layout of IEC 62106 (EN 50067). It produces groups only: nothing here generates RF, and no receiver has decoded them. No conformity is claimed. It is tried with host tests (`tests/test_rds_full.cpp`).
+
+## What is sent
+
+| Group | Content |
+|---|---|
+| 0A | PI, PTY, TP, TA, music/speech, decoder identification, alternative frequencies (method A), programme service name |
+| 2A | RadioText, up to 64 characters, with the text A/B flag |
+| 4A | Date and time in UTC with the local offset |
+| 14A | Another network: name, alternative frequencies (variant 4), mapped frequencies (5 to 8), PTY and TA (13) |
+| 14B | The announcement of another network starts or ends |
+
+Not sent: method B of the alternative frequencies, LF and MF frequencies, PIN, ECC and language (group 1A), PTYN (10A), RadioText Plus and other open data.
+
+The profile chooses: basic sends 0A; advanced adds 2A; full adds 4A, 14A and 14B.
+
+## Order
+
+`RdsScheduler` rotates 0A, 2A, 0A, 14A; a slot with nothing to say becomes 0A. A 4A group goes first when a new minute begins (only if the time is given to `next`). When TA of another network changes, four 14B groups go first. Nothing is sent until valid settings are accepted, and invalid settings never replace the ones in use.
+
+## Settings
+
+A text of `key=value` lines in UTF-8, at most 8192 bytes, that begins with `nexuswave-rds=1`. The editor of NEXUSWAVE-STUDIO writes and reads it. An example is in `tests/vectors/station.rds`. An unknown or repeated key, or a value that cannot be read, refuses the whole text.
+
+| Key | Value | Default |
+|---|---|---|
+| `pi` | four hexadecimal digits in capitals, the first not 0 | none, required |
+| `ps` | up to 8 characters | empty |
+| `ps_mode` | `static` or `scroll` | `static` |
+| `scroll_text` | up to 64 characters, required when scrolling | empty |
+| `scroll_step` | 1 to 8 characters | 1 |
+| `scroll_repeat` | 2 to 16 transmissions of each frame | 2 |
+| `radiotext` | up to 64 characters; empty sends none | empty |
+| `pty` | 0 to 31 | 0 |
+| `tp`, `ta` | 0 or 1 | 0 |
+| `music`, `stereo` | 0 or 1 | 1 |
+| `artificial_head`, `compressed`, `dynamic_pty` | 0 or 1 | 0 |
+| `af` | up to 25 frequencies, `87.6` to `107.9`, separated by commas | empty |
+| `clock` | 0 or 1 | 0 |
+| `clock_offset` | half hours from UTC, -24 to 28 | 0 |
+| `eon.pi` | starts another network (up to 8) | |
+| `eon.ps`, `eon.tp`, `eon.ta`, `eon.pty`, `eon.af` | as above, of that network | |
+| `eon.map` | up to 4 pairs `this>other`, such as `98.7>99.1` | empty |
+
+Characters are those of the basic RDS table. `$`, `^`, the grave accent and `~` of ASCII are not at their usual codes there; the dollar and the other table characters are converted, and a character that is not in the table is refused.
+
+## Rules
+
+| Code | Rule broken |
+|---|---|
+| `pi_invalid` | PI missing or with country code 0 |
+| `ps_invalid`, `scroll_text_invalid`, `radiotext_invalid` | too long, or a character outside the table |
+| `scroll_step_invalid`, `scroll_repeat_invalid`, `pty_invalid`, `clock_offset_invalid` | out of range |
+| `af_invalid` | out of range, repeated or more than 25 |
+| `ta_without_tp` | TA without TP and no other network with TP |
+| `eon_too_many` | more than 8 networks |
+| `eon_pi_invalid` | invalid, repeated or equal to the own PI |
+| `eon_ps_invalid`, `eon_pty_invalid`, `eon_af_invalid`, `eon_map_invalid` | as above, of another network |
+| `eon_ta_without_tp` | TA of another network without its TP |
+
+## Scrolling name
+
+The standard defines the programme service name as a fixed name of the station, not as a place for messages: receivers may show a scrolling name badly and some regulators do not allow it. It is off unless chosen; RadioText is the place for messages.
