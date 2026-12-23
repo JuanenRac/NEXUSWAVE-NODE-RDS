@@ -37,7 +37,7 @@ GPL-3.0-or-later - see LICENSE
 
 O NEXUSWAVE é uma plataforma modular de nós, subsistemas e ferramentas para gerar, processar, distribuir, supervisionar e controlar a radiodifusão FM analógica. Trabalha com MPX em banda base; não gera nem amplifica RF.
 
-Geração RDS como equipamento próprio ou como subsistema de outro nó, com perfis de dados básico, avançado e completo sobre um único motor que vive no AUDIO-DSP. A plataforma não está escolhida. Hoje tem, experimentado apenas com testes no PC: os três perfis de dados, um codificador próprio dos grupos 0A, 2A, 4A, 14A e 14B, um escalonador e definições com validação estrita num formato de texto que o NEXUSWAVE-STUDIO edita. Este codificador é próprio do nó, não o motor do AUDIO-DSP, ainda não está no chip e nenhum recetor o descodificou.
+Geração RDS como equipamento próprio ou como subsistema de outro nó, com perfis de dados básico, avançado e completo sobre um único motor que vive no AUDIO-DSP. A plataforma não está escolhida. Hoje tem, experimentado apenas com testes no PC: os três perfis de dados, um codificador próprio dos grupos 0A, 2A, 4A, 14A e 14B, um escalonador e definições com validação estrita num formato de texto que o NEXUSWAVE-STUDIO edita. Este codificador é próprio do nó, não o motor do AUDIO-DSP, ainda não está no chip e nenhum recetor o descodificou. Para a placa Waveshare ESP32-P4-ETH o seu firmware tem ainda a rede, as definições pela porta série e as atualizações assinadas (de um pacote ou do GitHub, ambas desligadas por predefinição); não foi executado na placa.
 
 ## Estado do projeto
 
