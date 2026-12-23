@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- README in eight languages brought up to date with what is on `main`, generated from NEXUSWAVE-DOCS.
+
 - README (eight languages): describe its own coder, the scheduler and the settings that NEXUSWAVE-STUDIO edits; the coder is not on the chip. The repository structure figure is up to date.
 
 ### Added
