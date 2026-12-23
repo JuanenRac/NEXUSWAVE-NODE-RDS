@@ -46,6 +46,22 @@ A text of `key=value` lines in UTF-8, at most 8192 bytes, that begins with `nexu
 
 Characters are those of the basic RDS table. `$`, `^`, the grave accent and `~` of ASCII are not at their usual codes there; the dollar and the other table characters are converted, and a character that is not in the table is refused.
 
+## From the server
+
+The settings reach the node as the order `rds.apply` of NEXUSWAVE-SERVER (`POST /api/v1/nodes/{node_id}/rds`, sent from NEXUSWAVE-STUDIO). It is a `node.command` message on `nexuswave/<node_id>/node/command` with `arguments.settings`, the text above. The node answers on `.../node/command/result`:
+
+| Answer | Meaning |
+|---|---|
+| `nack` `settings_unreadable` | the text cannot be read |
+| `nack` and rule codes separated by commas | the rules below that are broken |
+| `nack` `unsupported_order` | another order: this node only takes `rds.apply` |
+| `ack`, then `done` | kept and in use |
+| `ack`, then `failed` `not_saved` | the text could not be kept; the settings in use do not change |
+
+Refused settings leave the ones in use as they are. The accepted text is kept and is in use again after a restart. The node has no clock yet, so the time limit of an order is applied by the server only; a retained message is ignored and the session is clean, so an order sent while the node is away is not delivered later.
+
+The firmware subscribes when `mqtt_uri` is set (serial console, `set mqtt_uri mqtt://host:1883`, then `reboot`) and says it is alive every 10 seconds. `node_id` has to be lower case letters, digits and hyphens, or the server ignores the node. `mqtt_uri` carries no user or password: who may publish on these topics is a matter of the broker, which has to be on a trusted network or restrict them. `core/rds_order.hpp` is tried with host tests (`tests/test_rds_order.cpp`); the MQTT part (`firmware/main/rds_link.cpp`) is only built, never run on a board.
+
 ## Rules
 
 | Code | Rule broken |

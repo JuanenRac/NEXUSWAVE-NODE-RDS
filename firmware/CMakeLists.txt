@@ -1,4 +1,4 @@
-# NEXUSWAVE-NODE-RDS ESP-IDF project: the common base only. Not yet run on a board.
+# NEXUSWAVE-NODE-RDS ESP-IDF project: the common base and the link with the server. Not yet run on a board.
 # Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 cmake_minimum_required(VERSION 3.16)
 # The firmware version is the project's: it is read from nexuswave.project.json.

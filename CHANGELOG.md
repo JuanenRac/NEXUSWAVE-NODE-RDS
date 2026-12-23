@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- README in eight languages (generated from NEXUSWAVE-DOCS): the RDS settings that travel from the server to the RDS node.
+
+- The RDS settings can come from the server: the node takes the order `rds.apply`, applies every rule, keeps the accepted text and answers `ack`, `nack`, `done` or `failed` (`core/rds_order.hpp`, host tests on a simulated node). The firmware listens on MQTT when `mqtt_uri` is set, sends a heartbeat and keeps the settings in NVS (`docs/RDS.md`). The subcarrier is still not generated on the chip; not run on a board.
+
 - README in eight languages brought up to date with what is on `main`, generated from NEXUSWAVE-DOCS.
 
 - README (eight languages): describe its own coder, the scheduler and the settings that NEXUSWAVE-STUDIO edits; the coder is not on the chip. The repository structure figure is up to date.
