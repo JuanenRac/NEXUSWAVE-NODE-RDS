@@ -37,7 +37,7 @@ GPL-3.0-or-later - see LICENSE
 
 NEXUSWAVE est une plateforme modulaire de nœuds, de sous-systèmes et d'outils pour générer, traiter, distribuer, surveiller et contrôler la radiodiffusion FM analogique. Elle travaille en MPX bande de base ; elle ne génère ni n'amplifie de RF.
 
-Génération RDS en équipement autonome ou en sous-système d'un autre nœud, avec des profils de données de base, avancé et complet sur un même moteur situé dans AUDIO-DSP. La plateforme n'est pas choisie. Aujourd'hui il y a, essayé uniquement avec des tests sur PC : les trois profils de données, le codage des blocs du groupe 0A et un séquenceur du nom de programme. Ce codeur est propre au nœud, ce n'est pas le moteur d'AUDIO-DSP, et aucun récepteur ne l'a décodé.
+Génération RDS en équipement autonome ou en sous-système d'un autre nœud, avec des profils de données de base, avancé et complet sur un même moteur situé dans AUDIO-DSP. La plateforme n'est pas choisie. Aujourd'hui il y a, essayé uniquement avec des tests sur PC : les trois profils de données, un codeur propre des groupes 0A, 2A, 4A, 14A et 14B, un ordonnanceur et des réglages strictement vérifiés dans un format texte que NEXUSWAVE-STUDIO modifie. Ce codeur est propre au nœud, ce n'est pas le moteur d'AUDIO-DSP, il n'est pas encore sur la puce et aucun récepteur ne l'a décodé.
 
 ## État du projet
 

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- README (eight languages): describe its own coder, the scheduler and the settings that NEXUSWAVE-STUDIO edits; the coder is not on the chip. The repository structure figure is up to date.
+
 ### Added
 
 - RDS settings with strict validation and their text form (`core/rds_config.hpp`, `docs/RDS.md`): PI, static or scrolling programme name, RadioText, alternative frequencies, clock time, TA, TP, PTY, music/speech, decoder identification and other networks, with the basic RDS character table (`core/rds_charset.hpp`).

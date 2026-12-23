@@ -37,7 +37,7 @@ GPL-3.0-or-later - see LICENSE
 
 NEXUSWAVE ist eine modulare Plattform aus Knoten, Teilsystemen und Werkzeugen, um analogen UKW-Rundfunk zu erzeugen, zu verarbeiten, zu verteilen, zu überwachen und zu steuern. Sie arbeitet mit MPX im Basisband; sie erzeugt und verstärkt kein HF-Signal.
 
-RDS-Erzeugung als eigenes Gerät oder als Teilsystem eines anderen Knotens, mit Basis-, erweitertem und vollem Datenprofil auf einer Engine aus AUDIO-DSP. Die Plattform ist nicht gewählt. Heute gibt es, nur mit Tests am PC erprobt: die drei Datenprofile, die Blockcodierung der Gruppe 0A und einen Sequenzer für den Programmnamen. Dieser Codierer gehört zum Knoten, nicht zur Engine von AUDIO-DSP, und kein Empfänger hat ihn decodiert.
+RDS-Erzeugung als eigenes Gerät oder als Teilsystem eines anderen Knotens, mit Basis-, erweitertem und vollem Datenprofil auf einer Engine aus AUDIO-DSP. Die Plattform ist nicht gewählt. Heute gibt es, nur mit Tests am PC erprobt: die drei Datenprofile, einen eigenen Codierer für die Gruppen 0A, 2A, 4A, 14A und 14B, einen Ablaufplaner und streng geprüfte Einstellungen in einem Textformat, das NEXUSWAVE-STUDIO bearbeitet. Dieser Codierer gehört zum Knoten, nicht zur Engine von AUDIO-DSP, läuft noch nicht auf dem Chip und kein Empfänger hat ihn decodiert.
 
 ## Projektstatus
 
