@@ -21,6 +21,11 @@ add_executable(test_rds_full test_rds_full.cpp)
 target_compile_definitions(test_rds_full PRIVATE RDS_VECTOR_FILE="${CMAKE_CURRENT_SOURCE_DIR}/vectors/station.rds")
 add_test(NAME rds_full COMMAND test_rds_full)
 
+# The order of the server that brings new settings, on a simulated node.
+add_executable(test_rds_order test_rds_order.cpp)
+target_compile_definitions(test_rds_order PRIVATE RDS_VECTOR_FILE="${CMAKE_CURRENT_SOURCE_DIR}/vectors/station.rds")
+add_test(NAME rds_order COMMAND test_rds_order)
+
 # The common base (copied from NEXUSWAVE-FIRMWARE, see firmware_base.lock) on a simulated node.
 add_executable(test_basics test_basics.cpp)
 target_include_directories(test_basics PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../core/base")
