@@ -3,10 +3,12 @@
 
 #include <cstdio>
 #include <fstream>
+#include <map>
 #include <sstream>
 #include <string>
 #include <vector>
 
+#include "../core/mqtt_link.hpp"
 #include "../core/rds_order.hpp"
 
 static int failures = 0;
@@ -19,6 +21,76 @@ static int failures = 0;
     } while (false)
 
 using namespace nexuswave;
+
+struct MemoryLinkStore : MqttLinkStore {
+    std::map<std::string, std::string> kept;
+
+    std::string load(const char* key) override { return kept.count(key) != 0 ? kept[key] : std::string(); }
+    bool save(const char* key, const std::string& value) override {
+        if (value.empty()) {
+            kept.erase(key);
+        } else {
+            kept[key] = value;
+        }
+        return true;
+    }
+};
+
+// The user, password and authority of the broker: the console and the links that are refused.
+static void broker_settings() {
+    MemoryLinkStore store;
+    MqttLinkConsole console(store);
+    std::string answer;
+    const auto run = [&](const std::string& line) {
+        CHECK(console.handle(line, answer));
+        return answer;
+    };
+    CHECK(!console.handle("something", answer) && !console.handle("mqttx", answer));
+
+    // Nothing set: a link without a secret works as before, encrypted or not.
+    CHECK(mqtt_link_refusal("mqtt://broker:1883", load_mqtt_link(store)) == nullptr);
+    CHECK(mqtt_link_refusal("mqtts://broker:8883", load_mqtt_link(store)) == nullptr);
+
+    run("mqtt password s3cret value");
+    CHECK(mqtt_link_refusal("mqtts://broker", load_mqtt_link(store)) != nullptr);  // no user
+    run("mqtt user node-1");
+    CHECK(load_mqtt_link(store).password == "s3cret value");
+    CHECK(run("mqtt show").find("s3cret") == std::string::npos && answer.find("password=set") != std::string::npos);
+    CHECK(mqtt_link_refusal("mqtt://broker", load_mqtt_link(store)) != nullptr);
+    CHECK(mqtt_link_refusal("mqtts://broker", load_mqtt_link(store)) == nullptr);
+    run("mqtt plaintext 1");
+    CHECK(mqtt_link_refusal("mqtt://broker", load_mqtt_link(store)) == nullptr);
+    run("mqtt plaintext 0");
+    CHECK(!load_mqtt_link(store).plaintext);
+    CHECK(run("mqtt password " + std::string(kMaxMqttPasswordBytes + 1, 'a')) == "not accepted: too long");
+    CHECK(run("mqtt user a\tb") == "not accepted: control character");
+    CHECK(run("mqtt nonsense").rfind("mqtt show", 0) == 0);
+
+    // A certificate pasted line by line; anything else leaves the settings as they were.
+    run("mqtt ca");
+    CHECK(run("-----BEGIN CERTIFICATE-----").empty() && run("QUJD+/9=").empty());
+    CHECK(run("-----END CERTIFICATE-----").rfind("saved", 0) == 0);
+    const std::string pem = "-----BEGIN CERTIFICATE-----\nQUJD+/9=\n-----END CERTIFICATE-----\n";
+    CHECK(load_mqtt_link(store).ca == pem);
+    CHECK(!console.handle("QUJD", answer));
+    CHECK(mqtt_link_refusal("mqtt://broker", load_mqtt_link(store)) != nullptr);
+    run("mqtt ca");
+    CHECK(run("hello").rfind("not a certificate", 0) == 0);
+    run("mqtt ca");
+    run("-----BEGIN CERTIFICATE-----");
+    CHECK(run("not base64!").rfind("not a certificate", 0) == 0);
+    run("mqtt ca");
+    run("-----BEGIN CERTIFICATE-----");
+    for (int i = 0; i < 100 && answer.empty(); ++i) run(std::string(64, 'A'));
+    CHECK(answer.rfind("not a certificate", 0) == 0);
+    CHECK(load_mqtt_link(store).ca == pem);
+    run("mqtt ca clear");
+    CHECK(load_mqtt_link(store).ca.empty());
+
+    run("mqtt password");
+    run("mqtt user");
+    CHECK(store.kept.empty());
+}
 
 struct MemoryStore : RdsStore {
     std::string text;
@@ -98,6 +170,8 @@ int main() {
     RdsScheduler empty;
     CHECK(!RdsOrders(empty, store).restore());
     CHECK(!empty.next().has_value());
+
+    broker_settings();
 
     std::printf("%s\n", failures == 0 ? "PASS" : "FAIL");
     return failures == 0 ? 0 : 1;
