@@ -113,6 +113,12 @@ With `mqtts://` the certificate of the broker is always checked, and its name ha
 
 The standard defines the programme service name as a fixed name of the station, not as a place for messages: receivers may show a scrolling name badly and some regulators do not allow it. It is off unless chosen; RadioText is the place for messages.
 
+## What changes while on air
+
+Over the settings, three inputs can change what the node holds. All are **off** until the settings switch them on: a timetable (`schedule=1` and `slot.*`), "now playing" lines over TCP (`now_playing=1`, port 5402) and UECP over TCP (`uecp=1`, port 5401). Free groups (`free_group`) and open data announcements (`oda`) are settings too. The keys, the rules and the part of UECP that is read are in `docs/LIVE.md` of NEXUSWAVE-AUDIO-DSP.
+
+The protocols have no password: set `uecp_allow` and `now_playing_allow` or keep the node inside a trusted network. The timetable needs the time (`ntp_server`) and does not apply summer time by itself. Reading a file is a function of the PC program only, not of the node. The inputs have been tried on a PC over the loopback (`tests/test_rds_inputs.cpp`), not on a board.
+
 ## Web panel
 
 The panel of the node (off by default, `docs/NODE_BASICS.md`) shows the settings it holds: PI, station name, RadioText, programme type and its name, traffic flags and stereo, or that there are none. They are settings, not measurements: the chip does not generate the subcarrier.

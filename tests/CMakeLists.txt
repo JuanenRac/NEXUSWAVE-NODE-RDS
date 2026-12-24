@@ -30,3 +30,9 @@ add_test(NAME rds_order COMMAND test_rds_order)
 add_executable(test_basics test_basics.cpp)
 target_include_directories(test_basics PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../core/base")
 add_test(NAME basics COMMAND test_basics)
+
+# The TCP inputs over the loopback of this computer (BSD sockets, as lwIP on the chip).
+if(UNIX)
+  add_executable(test_rds_inputs test_rds_inputs.cpp)
+  add_test(NAME rds_inputs COMMAND test_rds_inputs)
+endif()

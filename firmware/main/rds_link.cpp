@@ -2,15 +2,20 @@
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 //
 // The order rds.apply arrives over the MQTT link of the common base; the settings are kept in NVS. They are held by the
-// scheduler of the node; nothing here generates the subcarrier.
+// scheduler of the node, with the timetable and the TCP inputs over them; nothing here generates the subcarrier.
 
 #include "rds_link.hpp"
 
+#include <ctime>
 #include <string>
 
 #include "esp_log.h"
+#include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "nvs.h"
 #include "rds_link_app.hpp"
+#include "dsp/rds_sockets.hpp"
 
 namespace nexuswave::esp {
 namespace {
@@ -43,15 +48,48 @@ public:
     }
 };
 
+// The RDS of this node: what lives as long as it does.
+struct Rds {
+    NvsRdsStore store;
+    RdsScheduler scheduler{RdsProfile::kFull};
+    RdsLive live{scheduler};
+    RdsOrders orders{live, store};
+    RdsLinkApp app{orders, &scheduler};
+};
+
+Rds& rds() {
+    static Rds instance;
+    return instance;
+}
+
+void inputs_task(void*) {
+    static RdsInputServer server;
+    Rds& node = rds();
+    while (true) {
+        {
+            const std::time_t now = std::time(nullptr);
+            // Before 2024 the clock has not been set by a time server.
+            const std::optional<std::uint64_t> utc =
+                now > 1704067200 ? std::optional<std::uint64_t>(static_cast<std::uint64_t>(now)) : std::nullopt;
+            const std::lock_guard<std::mutex> lock(node.app.guard());
+            node.live.tick(utc, static_cast<std::uint64_t>(esp_timer_get_time() / 1000000));
+        }
+        server.poll(node.live, node.app.guard(), 200);
+        vTaskDelay(pdMS_TO_TICKS(20));  // with no port open there is nothing to wait for
+    }
+}
+
 }  // namespace
 
 NodeApp* rds_app() {
-    static NvsRdsStore store;
-    static RdsScheduler scheduler{RdsProfile::kFull};
-    static RdsOrders orders(scheduler, store);
-    static RdsLinkApp app(orders, &scheduler);
-    if (orders.restore()) ESP_LOGI(kTag, "the kept RDS settings are in use");
-    return &app;
+    if (rds().orders.restore()) ESP_LOGI(kTag, "the kept RDS settings are in use");
+    return &rds().app;
+}
+
+void start_rds_inputs() {
+    if (xTaskCreate(inputs_task, "rds-inputs", 12288, nullptr, 2, nullptr) != pdPASS) {
+        ESP_LOGE(kTag, "the task of the RDS inputs could not be started");
+    }
 }
 
 }  // namespace nexuswave::esp

@@ -29,6 +29,10 @@ constexpr std::size_t kRdsMaxTitle = 64;       // RadioText Plus: the first tag 
 constexpr std::size_t kRdsMaxArtist = 32;
 constexpr std::size_t kRdsMaxSequence = 32;
 constexpr std::size_t kRdsMaxPsFrames = 40;
+constexpr std::size_t kRdsMaxFreeGroups = 16;
+constexpr std::size_t kRdsMaxOda = 4;
+constexpr std::size_t kRdsMaxSlots = 16;
+constexpr int kRdsMaxHoldSeconds = 86400;
 constexpr int kRdsLowestFrameRepeat = 2;  // a receiver wants to see a name twice before it shows it
 constexpr int kRdsHighestFrameRepeat = 99;
 
@@ -55,6 +59,60 @@ struct RdsOtherNetwork {
 struct RdsPsFrame {
     int repeat = kRdsLowestFrameRepeat;  // complete transmissions before the next one
     std::string text;
+};
+
+// A group whose content the station writes itself (a free format group, or the data of an open data application). The
+// PI, the type, TP and PTY are put by the engine. Version B groups carry the PI in block C, so c is not used there.
+struct RdsFreeGroup {
+    int type = 0;           // 0 to 15
+    bool version_b = false;
+    int low = 0;            // the five free bits of block B
+    int c = 0;              // block C
+    int d = 0;              // block D
+};
+
+// An open data application announced by group 3A: the group it travels in, its identification and the message bits.
+struct RdsOda {
+    int type = 0;
+    bool version_b = false;
+    int aid = 0;
+    int message = 0;
+};
+
+// One entry of the timetable. It starts on the days listed (1 Monday to 7 Sunday) at from and ends before to, both in
+// minutes of the local day; to before from goes past midnight, and equal ones are the whole day. An empty text and a
+// value of -1 leave what the station has.
+struct RdsSlot {
+    std::string days = "1234567";
+    int from = 0;
+    int to = 0;
+    bool on = true;
+    std::string ps;
+    std::string radio_text;
+    std::string ptyn;
+    std::string long_ps;
+    int pty = -1;
+    int tp = -1;
+    int ta = -1;
+    int music = -1;
+};
+
+// The inputs that change what is sent while the station is on air. All of them are off from the factory, and nothing
+// here opens a connection: the program that uses the engine does.
+struct RdsInputs {
+    bool uecp = false;          // UECP messages (EBU SPB 490), see rds_uecp.hpp
+    int uecp_port = 5401;
+    std::string uecp_allow;     // the only IPv4 address that may connect; empty: any
+    bool uecp_pi = false;       // lets UECP change the programme identification
+    int uecp_site = 0;          // 0: every site address is accepted
+    int uecp_encoder = 0;       // 0: every encoder address is accepted
+    int uecp_psn = 0;           // the programme service whose elements are used, besides 0
+    bool now_playing = false;   // one line of text for each item, see rds_now_playing.hpp
+    int now_playing_port = 5402;
+    std::string now_playing_allow;
+    std::string now_playing_format = "{artist} - {title}";
+    bool now_playing_rtplus = false;  // tags the title and the artist inside the RadioText
+    int now_playing_hold = 600;       // seconds an item stays; 0 keeps it until the next one
 };
 
 struct RdsConfig {
@@ -87,7 +145,33 @@ struct RdsConfig {
     std::string rtplus_title;       // RadioText Plus: the part of radio_text that is the title of what plays
     std::string rtplus_artist;      // and the part that is its artist (groups 3A and 11A)
     std::vector<int> sequence;      // group types (version A) in the order they are sent; empty: the engine chooses
+    std::vector<RdsFreeGroup> free_groups;  // sent in turn
+    std::vector<RdsOda> oda;                // announced in turn with group 3A
+    bool schedule = false;                  // the timetable of slots is followed
+    std::vector<RdsSlot> slots;             // the first one that is on and holds now is the one used
+    RdsInputs inputs;
 };
+
+// The groups a station may fill itself: those the engine does not build from the settings. 0, 2, 4A, 10A, 14 and 15
+// carry the settings themselves and 3A announces the applications (RadioText Plus and the ones of oda).
+inline bool rds_free_type_allowed(const RdsConfig& config, int type, bool version_b) {
+    switch (type) {
+        case 1:
+            return version_b || (config.ecc < 0 && config.lic < 0);
+        case 5:
+        case 6:
+        case 7:
+        case 8:
+        case 9:
+        case 12:
+        case 13:
+            return true;
+        case 11:  // RadioText Plus travels in 11A
+            return version_b || (config.rtplus_title.empty() && config.rtplus_artist.empty() && !config.inputs.now_playing_rtplus);
+        default:
+            return false;
+    }
+}
 
 // The country code, the first of the four hexadecimal digits, is never zero.
 inline bool rds_pi_valid(std::uint16_t pi) { return (pi >> 12) != 0; }
@@ -119,8 +203,41 @@ inline bool tag_valid(const std::string& tag, const std::string& radio_text) {
            whole.find(part) != std::string::npos;
 }
 
-inline bool sequence_type_known(int type) {
-    return type == 0 || type == 1 || type == 2 || type == 3 || type == 10 || type == 11 || type == 14 || type == 15;
+// Besides the groups of the engine, a type the station has a free group of (version A).
+inline bool sequence_type_known(const RdsConfig& config, int type) {
+    if (type == 0 || type == 1 || type == 2 || type == 3 || type == 10 || type == 11 || type == 14 || type == 15) return true;
+    for (const RdsFreeGroup& group : config.free_groups) {
+        if (group.type == type && !group.version_b) return true;
+    }
+    return false;
+}
+
+inline bool ipv4_or_empty(const std::string& text) {
+    if (text.empty()) return true;
+    int parts = 0;
+    int number = -1;
+    for (const char c : text + '.') {
+        if (c >= '0' && c <= '9') {
+            number = (number < 0 ? 0 : number * 10) + (c - '0');
+            if (number > 255) return false;
+        } else if (c == '.' && number >= 0) {
+            ++parts;
+            number = -1;
+        } else {
+            return false;
+        }
+    }
+    return parts == 4;
+}
+
+inline bool slot_valid(const RdsSlot& slot) {
+    std::set<char> days;
+    for (const char day : slot.days) {
+        if (day < '1' || day > '7' || !days.insert(day).second) return false;
+    }
+    return !days.empty() && slot.from >= 0 && slot.from < 1440 && slot.to >= 0 && slot.to < 1440 &&
+           text_fits(slot.ps, kRdsPsLength) && text_fits(slot.radio_text, kRdsTextLength) &&
+           text_fits(slot.ptyn, kRdsPtynLength) && long_text_valid(slot.long_ps) && slot.pty >= -1 && slot.pty <= 31;
 }
 
 inline bool af_list_valid(const std::vector<int>& list) {
@@ -178,12 +295,46 @@ inline std::vector<std::string> rds_validate(const RdsConfig& config) {
         std::size_t names = 0;
         bool known = config.sequence.size() <= kRdsMaxSequence;
         for (const int type : config.sequence) {
-            known = known && rds_detail::sequence_type_known(type);
+            known = known && rds_detail::sequence_type_known(config, type);
             names += type == 0 ? 1U : 0U;
         }
         if (!known) add("sequence_invalid");
         // The name, the traffic flags and the frequencies travel in 0A: it keeps at least two groups in five.
         if (names * 5 < config.sequence.size() * 2) add("sequence_needs_0a");
+    }
+    if (config.free_groups.size() > kRdsMaxFreeGroups) add("free_group_invalid");
+    for (const RdsFreeGroup& group : config.free_groups) {
+        if (!rds_free_type_allowed(config, group.type, group.version_b) || group.low < 0 || group.low > 31 || group.c < 0 ||
+            group.c > 0xFFFF || group.d < 0 || group.d > 0xFFFF) {
+            add("free_group_invalid");
+        }
+    }
+    if (config.oda.size() > kRdsMaxOda) add("oda_invalid");
+    for (const RdsOda& oda : config.oda) {
+        if (!rds_free_type_allowed(config, oda.type, oda.version_b) || oda.aid < 1 || oda.aid > 0xFFFF || oda.message < 0 ||
+            oda.message > 0xFFFF) {
+            add("oda_invalid");
+        }
+    }
+    if (config.slots.size() > kRdsMaxSlots) add("slot_invalid");
+    for (const RdsSlot& slot : config.slots) {
+        if (!rds_detail::slot_valid(slot)) add("slot_invalid");
+    }
+    const RdsInputs& inputs = config.inputs;
+    if (inputs.uecp_port < 1 || inputs.uecp_port > 65535 || inputs.now_playing_port < 1 || inputs.now_playing_port > 65535 ||
+        inputs.uecp_port == inputs.now_playing_port) {
+        add("input_port_invalid");
+    }
+    if (!rds_detail::ipv4_or_empty(inputs.uecp_allow) || !rds_detail::ipv4_or_empty(inputs.now_playing_allow)) {
+        add("input_allow_invalid");
+    }
+    if (inputs.uecp_site < 0 || inputs.uecp_site > 1023 || inputs.uecp_encoder < 0 || inputs.uecp_encoder > 63 ||
+        inputs.uecp_psn < 0 || inputs.uecp_psn > 255) {
+        add("uecp_address_invalid");
+    }
+    if (inputs.now_playing_format.empty() || !rds_detail::long_text_valid(inputs.now_playing_format) ||
+        inputs.now_playing_hold < 0 || inputs.now_playing_hold > kRdsMaxHoldSeconds) {
+        add("now_playing_invalid");
     }
     std::set<std::uint16_t> seen;
     bool other_traffic = false;
@@ -220,7 +371,7 @@ namespace rds_detail {
 inline bool read_number(const std::string& text, int lowest, int highest, int& value) {
     const bool negative = !text.empty() && text[0] == '-';
     const std::size_t start = negative ? 1 : 0;
-    if (text.size() == start || text.size() - start > 4) return false;
+    if (text.size() == start || text.size() - start > 5) return false;
     int result = 0;
     for (std::size_t i = start; i < text.size(); ++i) {
         if (text[i] < '0' || text[i] > '9') return false;
@@ -320,8 +471,93 @@ inline bool read_sequence(const std::string& text, std::vector<int>& list) {
     return true;
 }
 
+// Four hexadecimal digits in capitals.
+inline bool read_word(const std::string& text, int& value) {
+    std::uint16_t read = 0;
+    if (!read_pi(text, read)) return false;
+    value = read;
+    return true;
+}
+
+// "8A", "13B": a group type and its version.
+inline bool read_group_type(const std::string& text, int& type, bool& version_b) {
+    if (text.size() < 2 || text.size() > 3 || (text.back() != 'A' && text.back() != 'B') || text[0] == '-') return false;
+    version_b = text.back() == 'B';
+    return read_number(text.substr(0, text.size() - 1), 0, 15, type);
+}
+
+// "8A:1F:1234:ABCD", and "8B:1F:ABCD" for version B, whose block C is the PI.
+inline bool read_free_group(const std::string& text, RdsFreeGroup& group) {
+    const std::vector<std::string> parts = split(text, ':');
+    if (parts.size() < 3 || !read_group_type(parts[0], group.type, group.version_b) ||
+        parts.size() != (group.version_b ? 3U : 4U) || !read_byte(parts[1], group.low) || group.low > 31) {
+        return false;
+    }
+    return (group.version_b || read_word(parts[2], group.c)) && read_word(parts.back(), group.d);
+}
+
+// "12A:CD46:0000": the group, the application identification and the message bits of 3A.
+inline bool read_oda(const std::string& text, RdsOda& oda) {
+    const std::vector<std::string> parts = split(text, ':');
+    return parts.size() == 3 && read_group_type(parts[0], oda.type, oda.version_b) && read_word(parts[1], oda.aid) &&
+           read_word(parts[2], oda.message);
+}
+
+// "07:30" is 450.
+inline bool read_time(const std::string& text, int& minutes) {
+    int hour = 0;
+    int minute = 0;
+    if (text.size() != 5 || text[2] != ':' || text[0] == '-' || text[3] == '-' || !read_number(text.substr(0, 2), 0, 23, hour) ||
+        !read_number(text.substr(3), 0, 59, minute)) {
+        return false;
+    }
+    minutes = hour * 60 + minute;
+    return true;
+}
+
+inline bool read_optional_flag(const std::string& text, int& value) {
+    bool flag = false;
+    if (!read_flag(text, flag)) return false;
+    value = flag ? 1 : 0;
+    return true;
+}
+
+inline bool apply_slot_key(RdsSlot& slot, const std::string& key, const std::string& value) {
+    if (key == "slot.from") return read_time(value, slot.from);
+    if (key == "slot.to") return read_time(value, slot.to);
+    if (key == "slot.on") return read_flag(value, slot.on);
+    if (key == "slot.ps") { slot.ps = value; return true; }
+    if (key == "slot.radiotext") { slot.radio_text = value; return true; }
+    if (key == "slot.ptyn") { slot.ptyn = value; return true; }
+    if (key == "slot.long_ps") { slot.long_ps = value; return true; }
+    if (key == "slot.pty") return read_number(value, 0, 255, slot.pty);
+    if (key == "slot.tp") return read_optional_flag(value, slot.tp);
+    if (key == "slot.ta") return read_optional_flag(value, slot.ta);
+    if (key == "slot.music") return read_optional_flag(value, slot.music);
+    return false;
+}
+
+inline bool apply_input_key(RdsInputs& inputs, const std::string& key, const std::string& value) {
+    if (key == "uecp") return read_flag(value, inputs.uecp);
+    if (key == "uecp_port") return read_number(value, -99999, 99999, inputs.uecp_port);
+    if (key == "uecp_allow") { inputs.uecp_allow = value; return true; }
+    if (key == "uecp_pi") return read_flag(value, inputs.uecp_pi);
+    if (key == "uecp_site") return read_number(value, -99999, 99999, inputs.uecp_site);
+    if (key == "uecp_encoder") return read_number(value, -99999, 99999, inputs.uecp_encoder);
+    if (key == "uecp_psn") return read_number(value, -99999, 99999, inputs.uecp_psn);
+    if (key == "now_playing") return read_flag(value, inputs.now_playing);
+    if (key == "now_playing_port") return read_number(value, -99999, 99999, inputs.now_playing_port);
+    if (key == "now_playing_allow") { inputs.now_playing_allow = value; return true; }
+    if (key == "now_playing_format") { inputs.now_playing_format = value; return true; }
+    if (key == "now_playing_rtplus") return read_flag(value, inputs.now_playing_rtplus);
+    if (key == "now_playing_hold") return read_number(value, -99999, 99999, inputs.now_playing_hold);
+    return false;
+}
+
 inline bool apply_key(RdsConfig& config, const std::string& key, const std::string& value) {
     int number = 0;
+    if (key == "schedule") return read_flag(value, config.schedule);
+    if (key.rfind("uecp", 0) == 0 || key.rfind("now_playing", 0) == 0) return apply_input_key(config.inputs, key, value);
     if (key == "ptyn") { config.ptyn = value; return true; }
     if (key == "ecc") { config.ecc = -1; return value.empty() || read_byte(value, config.ecc); }
     if (key == "lic") { config.lic = -1; return value.empty() || read_byte(value, config.lic); }
@@ -382,6 +618,7 @@ inline RdsParseResult rds_parse(const std::string& text) {
     if (text.size() > kRdsMaxFileBytes) return result;
     std::set<std::string> seen;
     std::set<std::string> seen_in_network;
+    std::set<std::string> seen_in_slot;
     const std::vector<std::string> lines = rds_detail::split(text, '\n');
     bool header = false;
     for (std::size_t i = 0; i < lines.size(); ++i) {
@@ -409,6 +646,26 @@ inline RdsParseResult rds_parse(const std::string& text) {
                 !rds_detail::apply_other_key(networks.back(), key, value)) {
                 return result;
             }
+        } else if (key == "slot.days") {
+            // Starts an entry of the timetable; the keys that begin with "slot." after it belong to it.
+            if (result.config.slots.size() >= kRdsMaxSlots) return result;
+            RdsSlot slot;
+            slot.days = value;
+            result.config.slots.push_back(slot);
+            seen_in_slot.clear();
+        } else if (key.rfind("slot.", 0) == 0) {
+            if (result.config.slots.empty() || !seen_in_slot.insert(key).second ||
+                !rds_detail::apply_slot_key(result.config.slots.back(), key, value)) {
+                return result;
+            }
+        } else if (key == "free_group") {
+            RdsFreeGroup group;
+            if (result.config.free_groups.size() >= kRdsMaxFreeGroups || !rds_detail::read_free_group(value, group)) return result;
+            result.config.free_groups.push_back(group);
+        } else if (key == "oda") {
+            RdsOda oda;
+            if (result.config.oda.size() >= kRdsMaxOda || !rds_detail::read_oda(value, oda)) return result;
+            result.config.oda.push_back(oda);
         } else if (key == "ps_frame") {
             // "repeat:text"; this key, and only this one, is repeated: one line for each name of the list.
             const std::size_t colon = value.find(':');

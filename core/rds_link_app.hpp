@@ -18,6 +18,9 @@ public:
     // scheduler: the one the orders write to; without it the panel shows nothing of this node.
     explicit RdsLinkApp(RdsOrders& orders, const RdsScheduler* scheduler = nullptr) : orders_(orders), scheduler_(scheduler) {}
 
+    // Held while the settings are read or changed; the task of the TCP inputs takes it too.
+    std::mutex& guard() { return mutex_; }
+
     std::vector<std::string> capabilities() override { return {"rds.apply"}; }
     std::vector<std::string> health_messages() override { return {"subcarrier_not_generated"}; }
 
@@ -37,7 +40,7 @@ public:
     bool panel_view(PanelView& out) override {
         if (scheduler_ == nullptr) return false;
         const std::lock_guard<std::mutex> lock(mutex_);
-        if (!scheduler_->configured()) {
+        if (!scheduler_->has_settings()) {
             out.readings = {{"rds_settings", "none", "unknown"}};
             return true;
         }
@@ -53,7 +56,11 @@ public:
                         {"ptyn", config.ptyn, ""},
                         {"tp", flag(config.tp), ""},
                         {"ta", flag(config.ta), ""},
-                        {"stereo", flag(config.stereo), ""}};
+                        {"stereo", flag(config.stereo), ""},
+                        {"rds_output", flag(!scheduler_->muted()), ""},
+                        {"uecp", flag(config.inputs.uecp), ""},
+                        {"now_playing", flag(config.inputs.now_playing), ""},
+                        {"schedule", flag(config.schedule), ""}};
         if (!config.long_ps.empty()) out.readings.push_back({"long_ps", config.long_ps, ""});
         // The list of names that was received, in its order: each one with the times it is sent before the next.
         out.readings.push_back({"ps_list", flag(config.framed), ""});

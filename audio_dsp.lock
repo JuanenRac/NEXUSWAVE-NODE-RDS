@@ -3,13 +3,17 @@
   "version": "0.0.3",
   "files": {
     "rds_block.hpp": "b425c96b8ff89b89fc5e26168bc752a8f805eff31d3af2cd74b96a0631a539f9",
-    "rds_charset.hpp": "531082094ae9d028bbe8f269eeb305b615cda9b6787d5a72e4de9f0cf35b9cc8",
-    "rds_config.hpp": "3744e66eef39da13bbecbf210e5242a7154d100f2cbc5849226b27cd465a2139",
+    "rds_charset.hpp": "b9cec11b05052870545900819e42ed6d24862bb0fa0bd8faba47901c80f42498",
+    "rds_config.hpp": "ef8d394ab4095e097f5ac7e5406fc5b7b0b9efb2d65ccc11c3ed30e660ccfc9f",
     "rds_encoder.hpp": "9342ed82c8bec6b80439b3880dce9841b7c2cf5233ce5e20450131205ce4fb77",
     "rds_group.hpp": "00bdb7c1a820cc232f08922f7bd4c6e8f71b65f84af345a17e985744bd2e74c4",
+    "rds_live.hpp": "e852e34d897220d716f921e47278f3a0c1c474c3cb48dc49d405a4306de07ef5",
     "rds_modulator.hpp": "1d7896bdef11fce85357c8c999fa82bb84a63aeaa4a750d69250625ece6b0e95",
-    "rds_order.hpp": "022dbdb093fa237219d116a680b0c3e06038cb0731135b657efca82c735156ba",
+    "rds_now_playing.hpp": "51b2c29707b4870423b2d87c45830b504be5c9f36750dc7cce3a07164df91234",
+    "rds_order.hpp": "0f2186376a4923c43948b0542b4d9e813879055052c77441ea06f8491d703f76",
     "rds_profile.hpp": "9c1b6c620955fbb488bdd28c67b87875ed9438686aa26def86a9ba196a7b602f",
-    "rds_scheduler.hpp": "fbd20e6f4a096a1ee71756099af49e921f7fde0f1021492d40eaaf2bc064bce5"
+    "rds_scheduler.hpp": "8c727efa5f817d08489f2a6f855671b5033ef5408c0da6c990e6f3303be8cb89",
+    "rds_sockets.hpp": "f502ee1b5b2c2df113f51bd0247daa2afd323a529226b801572f599e08581510",
+    "rds_uecp.hpp": "a132fb7509632e5a93d30095aac186cf989f9a5043375ed7f5ef567eb5ca89c1"
   }
 }

@@ -108,7 +108,7 @@ static int panel_shows_the_settings() {
     if (!app.panel_view(view) || view.simulated || view.readings.size() != 1 || view.readings[0].value != "none") return 1;
     store.text = "nexuswave-rds=1\npi=E201\nps=NEXUS\n";
     if (!orders.restore() || !app.panel_view(view)) return 1;
-    if (view.readings.size() != 10 || view.readings[1].value != "E201" || view.readings[2].value != "NEXUS") return 1;
+    if (view.readings.size() != 14 || view.readings[1].value != "E201" || view.readings[2].value != "NEXUS") return 1;
     // The list of names that was received is shown in its order, with the RadioText as sent.
     Json arguments;
     if (!parse_json("{\"settings\":\"nexuswave-rds=1\\npi=C201\\nps=NEXUS\\nradiotext=yes\\nps_mode=frames\\nps_frame=2:NEXUS\\nps_frame=3:WAVE\"}", arguments)) return 1;
