@@ -54,7 +54,7 @@ A text of `key=value` lines in UTF-8, at most 8192 bytes, that begins with `nexu
 | `rtplus_title`, `rtplus_artist` | each a part of `radiotext`; the artist at most 32 characters when there is a title too | empty, no RadioText Plus |
 | `sequence` | up to 32 group types of `0A`, `1A`, `2A`, `3A`, `10A`, `11A`, `14A`, `15A`, at least two in five `0A` | empty, the engine chooses |
 
-The keys from `ptyn` down are not edited by NEXUSWAVE-STUDIO yet, and a node with an older engine refuses a text that has them.
+NEXUSWAVE-STUDIO edits all of them. A node with an older engine refuses a text that has the keys from `ptyn` down.
 
 Characters are those of the basic RDS table. `$`, `^`, the grave accent and `~` of ASCII are not at their usual codes there; the dollar and the other table characters are converted, and a character that is not in the table is refused.
 
@@ -110,3 +110,7 @@ With `mqtts://` the certificate of the broker is always checked, and its name ha
 ## Scrolling name
 
 The standard defines the programme service name as a fixed name of the station, not as a place for messages: receivers may show a scrolling name badly and some regulators do not allow it. It is off unless chosen; RadioText is the place for messages.
+
+## Web panel
+
+The panel of the node (off by default, `docs/NODE_BASICS.md`) shows the settings it holds: PI, station name, RadioText, programme type and its name, traffic flags and stereo, or that there are none. They are settings, not measurements: the chip does not generate the subcarrier.

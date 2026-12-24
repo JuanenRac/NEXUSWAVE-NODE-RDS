@@ -88,7 +88,36 @@ static void over_the_link() {
     CHECK(app.capabilities() == std::vector<std::string>{"rds.apply"});
 }
 
+// The panel shows the settings the node holds, and says so when it has none.
+static int panel_shows_the_settings() {
+    struct Store : RdsStore {
+        std::string text;
+        bool load(std::string& out) override {
+            out = text;
+            return !text.empty();
+        }
+        bool save(const std::string& value) override {
+            text = value;
+            return true;
+        }
+    } store;
+    RdsScheduler scheduler{RdsProfile::kFull};
+    RdsOrders orders(scheduler, store);
+    RdsLinkApp app(orders, &scheduler);
+    PanelView view;
+    if (!app.panel_view(view) || view.simulated || view.readings.size() != 1 || view.readings[0].value != "none") return 1;
+    store.text = "nexuswave-rds=1\npi=E201\nps=NEXUS\n";
+    if (!orders.restore() || !app.panel_view(view)) return 1;
+    if (view.readings.size() != 9 || view.readings[1].value != "E201" || view.readings[2].value != "NEXUS") return 1;
+    RdsLinkApp blind(orders);
+    return blind.panel_view(view) ? 1 : 0;
+}
+
 int main() {
+    if (panel_shows_the_settings()) {
+        std::printf("FAIL panel view\n");
+        return 1;
+    }
     const std::string station = vector_file();
     CHECK(!station.empty());
     const std::uint16_t pi = rds_parse(station).config.pi;
