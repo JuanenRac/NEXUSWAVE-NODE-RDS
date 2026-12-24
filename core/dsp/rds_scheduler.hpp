@@ -23,8 +23,11 @@ namespace nexuswave::dsp {
 
 constexpr int kRds14bRepeats = 4;  // groups 14B sent when the announcement of another network changes
 
-// Rotates 0A, 2A, 0A, 14A. Without other networks to announce, the slot of the 14A carries RadioText too; a slot with
-// nothing to say becomes 0A, so half of the groups or more are 0A. Clock time goes first when a new minute begins. No group at all until valid settings have been accepted.
+// Rotates 0A, 2A, 0A and a fourth slot. That slot takes in turn what there is to say among: the other networks (14A),
+// or RadioText again when there is none, the programme type name (10A), the country and language codes (1A), the long
+// name (15A) and RadioText Plus (11A, with a 3A before every eighth). A slot with nothing to say becomes 0A, so half of
+// the groups or more are 0A. A sequence in the settings replaces that rotation. Clock time goes first when a new minute
+// begins. No group at all until valid settings have been accepted.
 class RdsScheduler {
 public:
     explicit RdsScheduler(RdsProfile profile = RdsProfile::kBasic) : profile_(profile) {}
@@ -53,6 +56,38 @@ public:
                 }
             }
         }
+
+        std::string type_name;
+        rds_encode_text(config.ptyn, type_name);
+        if (!type_name.empty()) type_name = programme_service(type_name);
+        if (type_name != ptyn_) {
+            if (configured_) ptyn_ab_ = !ptyn_ab_;
+            ptyn_ = type_name;
+            ptyn_segment_ = 0;
+        }
+
+        // The tags point into the RadioText as it is sent. A new item flips the toggle bit.
+        std::string title;
+        std::string artist;
+        rds_encode_text(config.rtplus_title, title);
+        rds_encode_text(config.rtplus_artist, artist);
+        const std::string item = title + '\n' + artist;
+        if (item != item_) {
+            if (configured_) toggle_ = !toggle_;
+            item_ = item;
+        }
+        tags_ = rds_tags(text_, title, artist);
+
+        const std::string long_name = rds_long_ps_data(config.long_ps);
+        if (long_name != long_ps_) {
+            long_ps_ = long_name;
+            long_segment_ = 0;
+        }
+
+        codes_.clear();
+        if (config.ecc >= 0) codes_.emplace_back(0U, static_cast<unsigned>(config.ecc));
+        if (config.lic >= 0) codes_.emplace_back(3U, static_cast<unsigned>(config.lic));
+        code_at_ = 0;
 
         std::string name;
         rds_encode_text(config.scroll ? config.scroll_text : config.ps, name);
@@ -116,25 +151,81 @@ public:
             return rds_group_14b(config_, other);
         }
 
+        if (!config_.sequence.empty()) {
+            const int type = config_.sequence[sequence_at_ % config_.sequence.size()];
+            sequence_at_ = (sequence_at_ + 1) % config_.sequence.size();
+            const std::optional<RdsGroup> group = type == 0 ? std::nullopt : group_of(type);
+            return group.has_value() ? *group : name_group();
+        }
+
         const int slot = slot_;
         slot_ = (slot_ + 1) & 3;
-        const bool other_networks = profile_sends(profile_, 14) && !eon_.empty();
-        const bool text_slot = slot == 1 || (slot == 3 && !other_networks);
-        if (text_slot && profile_sends(profile_, 2) && !text_.empty()) {
+        std::optional<RdsGroup> group;
+        if (slot == 1) {
+            group = group_of(2);
+        } else if (slot == 3) {
+            group = extra_group();
+        }
+        return group.has_value() ? *group : name_group();
+    }
+
+private:
+    // The group of that type (version A), or nothing when the settings or the profile have none to send.
+    std::optional<RdsGroup> group_of(int type) {
+        if (!profile_sends(profile_, type)) return std::nullopt;
+        const std::uint16_t pi = config_.pi;
+        const bool tp = config_.tp;
+        const std::uint8_t pty = config_.pty;
+        if (type == 1 && !codes_.empty()) {
+            const auto& code = codes_[code_at_];
+            code_at_ = (code_at_ + 1) % codes_.size();
+            return rds_group_1a(pi, tp, pty, code.first, code.second);
+        }
+        if (type == 2 && !text_.empty()) {
             const int segments = static_cast<int>(text_.size() / 4);
-            const RdsGroup group = rds_group_2a(config_.pi, config_.tp, config_.pty, ab_, text_, text_segment_);
+            const RdsGroup group = rds_group_2a(pi, tp, pty, ab_, text_, text_segment_);
             text_segment_ = (text_segment_ + 1) % segments;
             return group;
         }
-        if (slot == 3 && other_networks) {
+        if (type == 3 && tags_.first.type != 0) return rds_group_3a_rtplus(pi, tp, pty);
+        if (type == 10 && !ptyn_.empty()) {
+            const RdsGroup group = rds_group_10a(pi, tp, pty, ptyn_ab_, ptyn_, ptyn_segment_);
+            ptyn_segment_ ^= 1;
+            return group;
+        }
+        if (type == 11 && tags_.first.type != 0) {
+            return rds_group_11a_rtplus(pi, tp, pty, toggle_, tags_.first, tags_.second);
+        }
+        if (type == 14 && !eon_.empty()) {
             const auto& entry = eon_[eon_at_];
             eon_at_ = (eon_at_ + 1) % eon_.size();
             return rds_group_14a(config_, config_.other_networks[entry.first], entry.second.first, entry.second.second);
         }
-        return name_group();
+        if (type == 15 && !long_ps_.empty()) {
+            const int segments = static_cast<int>(long_ps_.size() / 4);
+            const RdsGroup group = rds_group_15a(pi, tp, pty, long_ps_, long_segment_);
+            long_segment_ = (long_segment_ + 1) % segments;
+            return group;
+        }
+        return std::nullopt;
     }
 
-private:
+    // What the fourth slot sends now: each kind that has something to say, in turn.
+    std::optional<RdsGroup> extra_group() {
+        const bool networks = profile_sends(profile_, 14) && !eon_.empty();
+        const int kinds[] = {networks ? 14 : 2, 10, 1, 15, 11};
+        constexpr int count = 5;
+        for (int tried = 0; tried < count; ++tried) {
+            int type = kinds[extra_at_];
+            extra_at_ = (extra_at_ + 1) % count;
+            // Receivers need to know where the tags are: a 3A comes before the first 11A and before every eighth.
+            if (type == 11 && tags_.first.type != 0 && profile_sends(profile_, 11) && plus_sent_++ % 8 == 0) type = 3;
+            const std::optional<RdsGroup> group = group_of(type);
+            if (group.has_value()) return group;
+        }
+        return std::nullopt;
+    }
+
     // Group 0A. A new name, and the next frame of a scrolling one, begin only with segment 0.
     RdsGroup name_group() {
         if (segment_ == 0) {
@@ -182,6 +273,20 @@ private:
     std::string text_;
     int text_segment_ = 0;
     bool ab_ = false;
+
+    std::string ptyn_;
+    int ptyn_segment_ = 0;
+    bool ptyn_ab_ = false;
+    std::string item_;
+    std::pair<RdsTag, RdsTag> tags_;
+    bool toggle_ = false;
+    unsigned plus_sent_ = 0;
+    std::string long_ps_;
+    int long_segment_ = 0;
+    std::vector<std::pair<unsigned, unsigned>> codes_;  // variant and value of the 1A groups
+    std::size_t code_at_ = 0;
+    std::size_t extra_at_ = 0;
+    std::size_t sequence_at_ = 0;
 
     std::vector<std::pair<std::size_t, std::pair<unsigned, std::uint16_t>>> eon_;
     std::size_t eon_at_ = 0;

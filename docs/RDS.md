@@ -7,18 +7,22 @@ The coder follows the field layout of IEC 62106 (EN 50067). It is the RDS engine
 | Group | Content |
 |---|---|
 | 0A | PI, PTY, TP, TA, music/speech, decoder identification, alternative frequencies (method A), programme service name |
+| 1A | Extended country code and language identification code |
 | 2A | RadioText, up to 64 characters, with the text A/B flag |
+| 3A, 11A | RadioText Plus: the title and the artist of what plays |
+| 10A | Programme type name, with its A/B flag |
+| 15A | Long programme name, up to 32 bytes of UTF-8 |
 | 4A | Date and time in UTC with the local offset |
 | 14A | Another network: name, alternative frequencies (variant 4), mapped frequencies (5 to 8), PTY and TA (13) |
 | 14B | The announcement of another network starts or ends |
 
-Not sent: method B of the alternative frequencies, LF and MF frequencies, PIN, ECC and language (group 1A), PTYN (10A), RadioText Plus and other open data.
+Not sent: method B of the alternative frequencies, LF and MF frequencies, PIN, other open data applications than RadioText Plus, TMC and UECP.
 
-The profile chooses: basic sends 0A; advanced adds 2A; full adds 4A, 14A and 14B.
+The profile chooses: basic sends 0A; advanced adds 2A; full adds 1A, 3A, 4A, 10A, 11A, 14A, 14B and 15A.
 
 ## Order
 
-`RdsScheduler` rotates 0A, 2A, 0A, 14A; without other networks the slot of 14A carries RadioText too, and a slot with nothing to say becomes 0A. A 4A group goes first when a new minute begins (only if the time is given to `next`). When TA of another network changes, four 14B groups go first. Nothing is sent until valid settings are accepted, and invalid settings never replace the ones in use.
+`RdsScheduler` rotates 0A, 2A, 0A and a fourth slot that takes in turn what there is to say among 14A (RadioText again when there is no other network), 10A, 1A, 15A and 11A (with a 3A before every eighth); a slot with nothing to say becomes 0A. With none of the settings of 10A, 1A, 15A and 11A the order is 0A, 2A, 0A, 14A. A `sequence` in the settings replaces that order. A 4A group goes first when a new minute begins (only if the time is given to `next`). When TA of another network changes, four 14B groups go first. Nothing is sent until valid settings are accepted, and invalid settings never replace the ones in use.
 
 ## Settings
 
@@ -43,6 +47,14 @@ A text of `key=value` lines in UTF-8, at most 8192 bytes, that begins with `nexu
 | `eon.pi` | starts another network (up to 8) | |
 | `eon.ps`, `eon.tp`, `eon.ta`, `eon.pty`, `eon.af` | as above, of that network | |
 | `eon.map` | up to 4 pairs `this>other`, such as `98.7>99.1` | empty |
+| `ptyn` | programme type name, up to 8 characters | empty, none sent |
+| `ecc` | extended country code, two hexadecimal digits in capitals, such as `E2` | empty, none sent |
+| `lic` | language identification code, two hexadecimal digits, `00` to `7F` | empty, none sent |
+| `long_ps` | long programme name, up to 32 bytes of UTF-8 | empty, none sent |
+| `rtplus_title`, `rtplus_artist` | each a part of `radiotext`; the artist at most 32 characters when there is a title too | empty, no RadioText Plus |
+| `sequence` | up to 32 group types of `0A`, `1A`, `2A`, `3A`, `10A`, `11A`, `14A`, `15A`, at least two in five `0A` | empty, the engine chooses |
+
+The keys from `ptyn` down are not edited by NEXUSWAVE-STUDIO yet, and a node with an older engine refuses a text that has them.
 
 Characters are those of the basic RDS table. `$`, `^`, the grave accent and `~` of ASCII are not at their usual codes there; the dollar and the other table characters are converted, and a character that is not in the table is refused.
 
@@ -91,6 +103,9 @@ With `mqtts://` the certificate of the broker is always checked, and its name ha
 | `eon_pi_invalid` | invalid, repeated or equal to the own PI |
 | `eon_ps_invalid`, `eon_pty_invalid`, `eon_af_invalid`, `eon_map_invalid` | as above, of another network |
 | `eon_ta_without_tp` | TA of another network without its TP |
+| `ptyn_invalid`, `ecc_invalid`, `lic_invalid`, `long_ps_invalid` | too long, out of range or not valid text |
+| `rtplus_title_invalid`, `rtplus_artist_invalid` | not a part of the RadioText, or too long |
+| `sequence_invalid`, `sequence_needs_0a` | unknown type or too long; fewer than two 0A in five |
 
 ## Scrolling name
 
