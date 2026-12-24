@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- The project manifest and the texts of the README files (eight languages) describe what the repository does today in place of calling it a skeleton.
+
 ## [0.0.3] - RDS data from the server
 
 - README in eight languages (generated from NEXUSWAVE-DOCS): the RDS settings that travel from the server to the RDS node.
