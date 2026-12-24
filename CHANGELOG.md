@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- The locked copy of the RDS engine is refreshed: without other networks to announce, their slot carries RadioText too, so it goes in one group of every two.
+
 - The node uses the RDS engine of NEXUSWAVE-AUDIO-DSP, the same that modulates the composite, as a locked copy in `core/dsp/` (`audio_dsp.lock`, `tools/sync_audio_dsp.py`); its own copy of the coder is gone. The groups sent and the order `rds.apply` behave as before, and the node's tests pass unchanged. The node itself still does not generate the subcarrier.
 - Fixed: a programme name changed and changed back before its cycle began could still go on air; turning the clock time off and on again could send it in the middle of a minute.
 - Common base copied from NEXUSWAVE-FIRMWARE: the MQTT link can publish the readings of a node, off by default (`mqtt readings <ms>` on the serial port). This node measures nothing on the chip yet, so it publishes no reading.
