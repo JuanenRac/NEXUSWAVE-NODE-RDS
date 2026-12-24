@@ -15,7 +15,7 @@
 #include "freertos/task.h"
 #include "nvs.h"
 #include "rds_link_app.hpp"
-#include "rds_sockets.hpp"
+#include "dsp/rds_sockets.hpp"
 
 namespace nexuswave::esp {
 namespace {
