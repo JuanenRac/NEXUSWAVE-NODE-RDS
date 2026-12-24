@@ -1,4 +1,4 @@
-// NEXUSWAVE-NODE-RDS - which group goes next.
+// NEXUSWAVE-AUDIO-DSP - the RDS engine of the project: it keeps the settings of the station and says which group goes next.
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 //
 // Produces groups only: nothing here transmits. Host simulation only.
@@ -19,7 +19,7 @@
 #include "rds_group.hpp"
 #include "rds_profile.hpp"
 
-namespace nexuswave {
+namespace nexuswave::dsp {
 
 constexpr int kRds14bRepeats = 4;  // groups 14B sent when the announcement of another network changes
 
@@ -58,12 +58,15 @@ public:
         rds_encode_text(config.scroll ? config.scroll_text : config.ps, name);
         std::vector<std::string> frames = config.scroll ? rds_scroll_frames(name, config.scroll_step)
                                                         : std::vector<std::string>{programme_service(name)};
-        if (frames != frames_) {
+        // Compared with what is about to go on air, so that a change taken back before it started is taken back too.
+        if (frames != (frames_changed_ ? next_frames_ : frames_)) {
             next_frames_ = std::move(frames);
             frames_changed_ = true;
         }
 
         config_ = config;
+        // Without clock time the minute is not followed: an old one would look like a minute that just began.
+        if (!config_.clock) minute_.reset();
         eon_.clear();
         for (std::size_t n = 0; n < config_.other_networks.size(); ++n) {
             for (const auto& variant : rds_eon_variants(config_.other_networks[n])) eon_.push_back({n, variant});
@@ -74,6 +77,22 @@ public:
         configured_ = true;
         return errors;
     }
+
+    // True once valid settings have been accepted: before that there is no group to send.
+    bool configured() const { return configured_; }
+
+    // The settings in use.
+    const RdsConfig& config() const { return config_; }
+
+    // Forgets the settings: nothing is sent until new ones are accepted.
+    void clear() {
+        const bool stereo = signal_stereo_;
+        *this = RdsScheduler(profile_);
+        signal_stereo_ = stereo;
+    }
+
+    // Whoever modulates says whether the signal is stereo: a mono one never announces the stereo bit.
+    void set_signal_stereo(bool stereo) { signal_stereo_ = stereo; }
 
     // The next group. utc_seconds is the time now, in seconds since 1970-01-01 UTC, or nothing when it is not known.
     std::optional<RdsGroup> next(std::optional<std::uint64_t> utc_seconds = std::nullopt) {
@@ -133,7 +152,7 @@ private:
         station.ta = config_.ta;
         station.music = config_.music;
         station.di = static_cast<std::uint8_t>((config_.dynamic_pty ? 8U : 0U) | (config_.compressed ? 4U : 0U) |
-                                               (config_.artificial_head ? 2U : 0U) | (config_.stereo ? 1U : 0U));
+                                               (config_.artificial_head ? 2U : 0U) | (config_.stereo && signal_stereo_ ? 1U : 0U));
         const RdsGroup group = rds_group_0a(station, segment_, af_[af_at_]);
         af_at_ = (af_at_ + 1) % af_.size();
         segment_ = (segment_ + 1) & 3;
@@ -144,6 +163,7 @@ private:
     RdsProfile profile_;
     RdsConfig config_;
     bool configured_ = false;
+    bool signal_stereo_ = true;
 
     std::vector<std::string> frames_;
     std::vector<std::string> next_frames_;
@@ -167,4 +187,4 @@ private:
     int slot_ = 0;
 };
 
-}  // namespace nexuswave
+}  // namespace nexuswave::dsp

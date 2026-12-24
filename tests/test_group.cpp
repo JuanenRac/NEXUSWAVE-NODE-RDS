@@ -5,7 +5,7 @@
 #include <cstdio>
 #include <string>
 
-#include "../core/rds_group.hpp"
+#include "../core/rds_engine.hpp"
 
 static int failures = 0;
 #define CHECK(condition) \

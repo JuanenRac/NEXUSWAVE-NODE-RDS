@@ -35,13 +35,13 @@ GPL-3.0-or-later - see LICENSE
 
 | | |
 |---|---|
-| Pruebas | 7 (`ctest`, `unittest`) |
+| Pruebas | 10 (`ctest`, `unittest`) |
 
 ## Resumen
 
 NEXUSWAVE es una plataforma modular de nodos, subsistemas y herramientas para generar, procesar, distribuir, supervisar y controlar radiodifusión FM analógica. Trabaja con MPX en banda base; no genera ni amplifica RF.
 
-Generación RDS como equipo propio o como subsistema de otro nodo, con perfiles de datos básico, avanzado y completo sobre un único motor que vive en AUDIO-DSP. La plataforma no está elegida. Hoy tiene, probado solo con pruebas en el PC: los tres perfiles de datos, un codificador propio de los grupos 0A, 2A, 4A, 14A y 14B, un planificador y unos ajustes con validación estricta en un formato de texto que edita NEXUSWAVE-STUDIO. Este codificador es propio del nodo, no el motor de AUDIO-DSP, aún no está en el chip y ningún receptor lo ha decodificado. Los ajustes también pueden llegar del servidor como la orden rds.apply, probada en un nodo simulado; el firmware que la recibe por MQTT nunca ha funcionado en una placa. Para la placa Waveshare ESP32-P4-ETH su firmware tiene además la red, los ajustes por el puerto serie y las actualizaciones firmadas (desde un paquete o desde GitHub, las dos apagadas por defecto); no se ha ejecutado en la placa.
+Generación RDS como equipo propio o como subsistema de otro nodo, con perfiles de datos básico, avanzado y completo sobre un único motor que vive en AUDIO-DSP. La plataforma no está elegida. Hoy tiene, probado solo con pruebas en el PC: los tres perfiles de datos y el motor RDS de AUDIO-DSP como copia bloqueada (grupos 0A, 2A, 4A, 14A y 14B, un planificador y unos ajustes con validación estricta en un formato de texto que edita NEXUSWAVE-STUDIO). El mismo motor alimenta el modulador de AUDIO-DSP, probado allí en simulación; este nodo aún no genera la subportadora y ningún receptor de radio la ha decodificado. Los ajustes también pueden llegar del servidor como la orden rds.apply, probada en un nodo simulado; el firmware que la recibe por MQTT nunca ha funcionado en una placa. Para la placa Waveshare ESP32-P4-ETH su firmware tiene además la red, los ajustes por el puerto serie y las actualizaciones firmadas (desde un paquete o desde GitHub, las dos apagadas por defecto); no se ha ejecutado en la placa.
 
 ## Estado del proyecto
 

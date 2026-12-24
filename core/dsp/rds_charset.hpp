@@ -1,15 +1,14 @@
-// NEXUSWAVE-NODE-RDS - the basic RDS character set (IEC 62106, code table E.1) and the way into it from UTF-8.
+// NEXUSWAVE-AUDIO-DSP - the basic RDS character set (IEC 62106, code table E.1) and the way into it from UTF-8.
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
-//
-// Taken from core/rds_charset.hpp of NEXUSWAVE-AUDIO-DSP.
 
 #pragma once
 
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <string>
 
-namespace nexuswave {
+namespace nexuswave::dsp {
 
 // Unicode of the codes 0x80 to 0xFE, sixteen to a line.
 constexpr char16_t kRdsUpperCharacters[] = {
@@ -64,6 +63,37 @@ inline bool rds_code_of(char32_t character, std::uint8_t& code) {
     return false;
 }
 
+enum class RdsTextProblem { none, too_long, not_utf8, not_in_table };
+
+// Why a text was refused.
+struct RdsTextError {
+    RdsTextProblem problem = RdsTextProblem::none;
+    std::size_t position = 0;  // character of the text where it was found, from 0
+    char32_t character = 0;    // the one that is not in the table
+
+    bool ok() const { return problem == RdsTextProblem::none; }
+};
+
+inline std::string rds_text_error_message(const RdsTextError& error) {
+    char message[96] = "";
+    const unsigned long long at = static_cast<unsigned long long>(error.position) + 1;
+    switch (error.problem) {
+        case RdsTextProblem::too_long:
+            std::snprintf(message, sizeof(message), "the text is longer than %llu characters", at - 1);
+            break;
+        case RdsTextProblem::not_utf8:
+            std::snprintf(message, sizeof(message), "character %llu is not valid UTF-8", at);
+            break;
+        case RdsTextProblem::not_in_table:
+            std::snprintf(message, sizeof(message), "character %llu (U+%04lX) is not in the RDS character table", at,
+                          static_cast<unsigned long>(error.character));
+            break;
+        case RdsTextProblem::none:
+            break;
+    }
+    return message;
+}
+
 // Reads the character that starts at byte at of a UTF-8 text and moves at past it. Returns false for a sequence that is
 // cut, too long for its value, a surrogate or above the last code point.
 inline bool rds_read_utf8(const std::string& text, std::size_t& at, char32_t& character) {
@@ -104,20 +134,42 @@ inline bool rds_read_utf8(const std::string& text, std::size_t& at, char32_t& ch
     return true;
 }
 
-// Turns a UTF-8 text into the codes of the table, one byte each. False, leaving codes as it was, for bytes that are not
-// UTF-8 or a character that is not in the table: nothing is ever replaced. Accented letters must come composed (NFC).
-inline bool rds_encode_text(const std::string& text, std::string& codes) {
+// Turns a UTF-8 text of at most maximum characters into the codes of the table, one byte each. On an error codes is left
+// as it was. Accented letters must come as one character (composed form, NFC), not as a letter followed by the accent.
+inline RdsTextError rds_encode_text(const std::string& text, std::size_t maximum, std::string& codes) {
     std::string result;
-    for (std::size_t at = 0; at < text.size();) {
+    RdsTextError error;
+    for (std::size_t at = 0; at < text.size(); ++error.position) {
         char32_t character = 0;
         std::uint8_t code = 0;
-        if (!rds_read_utf8(text, at, character) || !rds_code_of(character, code)) {
-            return false;
+        if (error.position == maximum) {
+            error.problem = RdsTextProblem::too_long;
+            return error;
+        }
+        if (!rds_read_utf8(text, at, character)) {
+            error.problem = RdsTextProblem::not_utf8;
+            return error;
+        }
+        if (!rds_code_of(character, code)) {
+            error.problem = RdsTextProblem::not_in_table;
+            error.character = character;
+            return error;
         }
         result += static_cast<char>(code);
     }
     codes = result;
-    return true;
+    return RdsTextError{};
 }
 
-}  // namespace nexuswave
+// The same without a limit of characters and without the reason. False leaves codes as it was.
+inline bool rds_encode_text(const std::string& text, std::string& codes) {
+    return rds_encode_text(text, text.size(), codes).ok();
+}
+
+// True when every character of the UTF-8 text is in the basic RDS character set.
+inline bool rds_text_is_valid(const std::string& text) {
+    std::string codes;
+    return rds_encode_text(text, codes);
+}
+
+}  // namespace nexuswave::dsp

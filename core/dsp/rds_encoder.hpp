@@ -1,4 +1,4 @@
-// NEXUSWAVE-NODE-RDS - RadioText (2A), clock time (4A), alternative frequencies and other networks (14A, 14B).
+// NEXUSWAVE-AUDIO-DSP - RadioText (2A), clock time (4A), alternative frequencies and other networks (14A, 14B).
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 //
 // Field layout of IEC 62106 (EN 50067). Host simulation only: no receiver has decoded these groups.
@@ -14,7 +14,7 @@
 #include "rds_config.hpp"
 #include "rds_group.hpp"
 
-namespace nexuswave {
+namespace nexuswave::dsp {
 
 // Code of a frequency in tenths of MHz: 87.6 MHz is 1 and 107.9 MHz is 204.
 inline std::uint8_t rds_af_code(int frequency) { return static_cast<std::uint8_t>(frequency - 875); }
@@ -130,4 +130,4 @@ inline std::vector<std::string> rds_scroll_frames(const std::string& codes, int 
     return frames;
 }
 
-}  // namespace nexuswave
+}  // namespace nexuswave::dsp

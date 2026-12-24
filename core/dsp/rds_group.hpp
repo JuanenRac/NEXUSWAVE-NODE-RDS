@@ -1,4 +1,4 @@
-// NEXUSWAVE-NODE-RDS - RDS block checkwords and group 0A (programme service name) sequencer.
+// NEXUSWAVE-AUDIO-DSP - RDS groups: the block layout, group 0A and a programme service name sequencer.
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 //
 // Host simulation only: the bit stream has not been checked against a real receiver.
@@ -6,40 +6,19 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
 
+#include "rds_block.hpp"
 #include "rds_profile.hpp"
 
-namespace nexuswave {
+namespace nexuswave::dsp {
 
-// Offset words added to the checkword of each block (10 bits).
-enum class RdsOffset : std::uint16_t { kA = 0x0FC, kB = 0x198, kC = 0x168, kCPrime = 0x350, kD = 0x1B4 };
-
-constexpr std::uint32_t kRdsGenerator = 0x5B9;  // x^10 + x^8 + x^7 + x^5 + x^4 + x^3 + 1
-
-// Remainder of the polynomial given by the low `bits` bits of `word`, divided by the generator.
-inline std::uint16_t rds_remainder(std::uint32_t word, int bits) {
-    std::uint32_t value = word;
-    for (int bit = bits - 1; bit >= 10; --bit) {
-        if ((value >> bit) & 1U) {
-            value ^= kRdsGenerator << (bit - 10);
-        }
-    }
-    return static_cast<std::uint16_t>(value & 0x3FFU);
-}
-
-// A 26-bit block: 16 information bits followed by the 10-bit checkword with its offset.
-inline std::uint32_t rds_encode_block(std::uint16_t info, RdsOffset offset) {
-    const std::uint16_t check = rds_remainder(static_cast<std::uint32_t>(info) << 10, 26);
-    return (static_cast<std::uint32_t>(info) << 10) | (check ^ static_cast<std::uint16_t>(offset));
-}
-
-// A received block is valid for a position when its syndrome equals the offset word of that position.
-inline bool rds_block_valid(std::uint32_t block, RdsOffset offset) {
-    return rds_remainder(block & 0x3FFFFFFU, 26) == static_cast<std::uint16_t>(offset);
-}
+constexpr std::size_t kRdsBitsPerGroup = 104;
+// The bits of a group in transmission order, one bit per element.
+using RdsBits = std::array<std::uint8_t, kRdsBitsPerGroup>;
 
 struct RdsStation {
     std::uint16_t pi = 0;       // programme identification
@@ -100,9 +79,9 @@ inline RdsGroup rds_group_0a(const RdsStation& station, int segment, std::uint16
 }
 
 // The 104 bits of a group, most significant bit first.
-inline std::array<std::uint8_t, 104> rds_group_bits(const RdsGroup& group) {
-    std::array<std::uint8_t, 104> bits{};
-    int index = 0;
+inline RdsBits rds_group_bits(const RdsGroup& group) {
+    RdsBits bits{};
+    std::size_t index = 0;
     for (const std::uint32_t block : group.blocks) {
         for (int bit = 25; bit >= 0; --bit) {
             bits[index++] = static_cast<std::uint8_t>((block >> bit) & 1U);
@@ -136,4 +115,4 @@ private:
     int segment_ = 0;
 };
 
-}  // namespace nexuswave
+}  // namespace nexuswave::dsp

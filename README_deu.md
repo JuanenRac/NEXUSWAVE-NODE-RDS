@@ -35,13 +35,13 @@ GPL-3.0-or-later - see LICENSE
 
 | | |
 |---|---|
-| Tests | 7 (`ctest`, `unittest`) |
+| Tests | 10 (`ctest`, `unittest`) |
 
 ## Überblick
 
 NEXUSWAVE ist eine modulare Plattform aus Knoten, Teilsystemen und Werkzeugen, um analogen UKW-Rundfunk zu erzeugen, zu verarbeiten, zu verteilen, zu überwachen und zu steuern. Sie arbeitet mit MPX im Basisband; sie erzeugt und verstärkt kein HF-Signal.
 
-RDS-Erzeugung als eigenes Gerät oder als Teilsystem eines anderen Knotens, mit Basis-, erweitertem und vollem Datenprofil auf einer Engine aus AUDIO-DSP. Die Plattform ist nicht gewählt. Heute gibt es, nur mit Tests am PC erprobt: die drei Datenprofile, einen eigenen Codierer für die Gruppen 0A, 2A, 4A, 14A und 14B, einen Ablaufplaner und streng geprüfte Einstellungen in einem Textformat, das NEXUSWAVE-STUDIO bearbeitet. Dieser Codierer gehört zum Knoten, nicht zur Engine von AUDIO-DSP, läuft noch nicht auf dem Chip und kein Empfänger hat ihn decodiert. Die Einstellungen können auch als Befehl rds.apply vom Server kommen, erprobt an einem simulierten Knoten; die Firmware, die ihn über MQTT empfängt, lief noch auf keiner Platine. Für die Platine Waveshare ESP32-P4-ETH enthält die Firmware außerdem das Netzwerk, die Einstellungen über den seriellen Anschluss und signierte Aktualisierungen (aus einem Paket oder von GitHub, beide standardmäßig aus); auf der Platine lief sie noch nicht.
+RDS-Erzeugung als eigenes Gerät oder als Teilsystem eines anderen Knotens, mit Basis-, erweitertem und vollem Datenprofil auf einer Engine aus AUDIO-DSP. Die Plattform ist nicht gewählt. Heute gibt es, nur mit Tests am PC erprobt: die drei Datenprofile und die RDS-Engine von AUDIO-DSP als gesperrte Kopie (Gruppen 0A, 2A, 4A, 14A und 14B, einen Ablaufplaner und streng geprüfte Einstellungen in einem Textformat, das NEXUSWAVE-STUDIO bearbeitet). Dieselbe Engine speist den Modulator von AUDIO-DSP, dort in der Simulation erprobt; dieser Knoten erzeugt den Unterträger noch nicht, und kein Radioempfänger hat ihn decodiert. Die Einstellungen können auch als Befehl rds.apply vom Server kommen, erprobt an einem simulierten Knoten; die Firmware, die ihn über MQTT empfängt, lief noch auf keiner Platine. Für die Platine Waveshare ESP32-P4-ETH enthält die Firmware außerdem das Netzwerk, die Einstellungen über den seriellen Anschluss und signierte Aktualisierungen (aus einem Paket oder von GitHub, beide standardmäßig aus); auf der Platine lief sie noch nicht.
 
 ## Projektstatus
 

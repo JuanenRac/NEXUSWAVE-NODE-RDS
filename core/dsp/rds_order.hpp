@@ -1,4 +1,4 @@
-// NEXUSWAVE-NODE-RDS - the order "rds.apply" of the server: checks the settings, keeps them and puts them in use.
+// NEXUSWAVE-AUDIO-DSP - the order "rds.apply" of the server: checks the settings, keeps them and puts them in use.
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 //
 // Nothing here opens a connection: the platform reads the message, calls handle() and sends back each answer in order.
@@ -13,7 +13,7 @@
 #include "rds_config.hpp"
 #include "rds_scheduler.hpp"
 
-namespace nexuswave {
+namespace nexuswave::dsp {
 
 // Where the accepted text is kept, so that it is in use again after a restart.
 class RdsStore {
@@ -69,4 +69,4 @@ private:
     RdsStore& store_;
 };
 
-}  // namespace nexuswave
+}  // namespace nexuswave::dsp

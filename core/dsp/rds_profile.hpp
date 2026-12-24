@@ -1,11 +1,11 @@
-// NEXUSWAVE-NODE-RDS - data profiles and programme name.
+// NEXUSWAVE-AUDIO-DSP - data profiles and programme name.
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 
 #pragma once
 
 #include <string>
 
-namespace nexuswave {
+namespace nexuswave::dsp {
 
 enum class RdsProfile { kBasic, kAdvanced, kFull };
 
@@ -27,4 +27,4 @@ inline bool profile_sends(RdsProfile profile, int group_type) {
     return (group_type == 4 || group_type == 14) && profile == RdsProfile::kFull;
 }
 
-}  // namespace nexuswave
+}  // namespace nexuswave::dsp
