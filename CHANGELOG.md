@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.0.4] - RDS data from the server
+
 - The locked copy of the RDS engine is refreshed, so the node takes and sends the programme type name, the country and language codes, the long programme name, RadioText Plus and a sequence of groups (keys `ptyn`, `ecc`, `lic`, `long_ps`, `rtplus_title`, `rtplus_artist`, `sequence`, `docs/RDS.md`). Settings without them behave as before. Host tests only.
 - The locked copy of the RDS engine is refreshed: without other networks to announce, their slot carries RadioText too, so it goes in one group of every two.
 
