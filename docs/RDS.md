@@ -54,13 +54,13 @@ The settings reach the node as the order `rds.apply` of NEXUSWAVE-SERVER (`POST 
 |---|---|
 | `nack` `settings_unreadable` | the text cannot be read |
 | `nack` and rule codes separated by commas | the rules below that are broken |
-| `nack` `unsupported_order` | another order: this node only takes `rds.apply` |
+| `nack` `unsupported_order` | an order this node does not take |
 | `ack`, then `done` | kept and in use |
 | `ack`, then `failed` `not_saved` | the text could not be kept; the settings in use do not change |
 
-Refused settings leave the ones in use as they are. The accepted text is kept and is in use again after a restart. The node has no clock yet, so the time limit of an order is applied by the server only; a retained message is ignored and the session is clean, so an order sent while the node is away is not delivered later.
+Refused settings leave the ones in use as they are. The accepted text is kept and is in use again after a restart. An expired order is refused when the node knows the time (`set ntp_server <server>`); without it the time limit is applied by the server only. A retained message is ignored and the session is clean, so an order sent while the node is away is not delivered later.
 
-The firmware subscribes when `mqtt_uri` is set (serial console, `set mqtt_uri mqtt://host:1883`, then `reboot`) and says it is alive every 10 seconds. `node_id` has to be lower case letters, digits and hyphens, or the server ignores the node. Who may publish on these topics is a matter of the broker: turn its anonymous access off and give the node an account (see "Signing in to the broker"). `core/rds_order.hpp` is tried with host tests (`tests/test_rds_order.cpp`); the MQTT part (`firmware/main/rds_link.cpp`) is only built, never run on a board.
+The firmware subscribes when `mqtt_uri` is set (serial console, `set mqtt_uri mqtts://host:8883`, then `reboot`) and says it is alive every 10 seconds. `node_id` has to be lower case letters, digits and hyphens, or there is no link. Who may publish on these topics is a matter of the broker: turn its anonymous access off and give the node an account (see "Signing in to the broker"). `core/rds_order.hpp` and `core/rds_link_app.hpp` are tried with host tests (`tests/test_rds_order.cpp`); the MQTT link is the one of the common base (NEXUSWAVE-FIRMWARE, `docs/NODE_BASICS.md`), only built for the chip and never run on a board. The node also takes `identify` and `restart`.
 
 ## Signing in to the broker
 
@@ -72,10 +72,11 @@ The firmware subscribes when `mqtt_uri` is set (serial console, `set mqtt_uri mq
 | `mqtt password <secret>` | password; needs a user; alone it removes it | none |
 | `mqtt ca` | then paste one certificate in PEM (up to 3072 bytes): the only authority trusted for `mqtts://` | the public authorities of ESP-IDF |
 | `mqtt ca clear` | goes back to the public authorities | |
-| `mqtt plaintext 1` | lets a password travel over `mqtt://` | 0 |
+| `mqtt plaintext 1` | lets the node use `mqtt://` | 0 |
+| `mqtt anonymous 1` | lets the node connect without an account | 0 |
 | `mqtt show` | what is set, never the password | |
 
-With `mqtts://` the certificate of the broker is always checked, and its name has to be the one of `mqtt_uri`. With a password and `mqtt://` the node does not connect unless `mqtt plaintext 1`; an authority with `mqtt://` is refused too. Without a user a plain link works as before and the log says that it is not encrypted. The password is kept in NVS, which is not encrypted on this board. Tried with host tests only, not against a broker nor on a board.
+With `mqtts://` the certificate of the broker is always checked, and its name has to be the one of `mqtt_uri`. Without TLS and an account the node does not connect, unless `mqtt plaintext 1` or `mqtt anonymous 1` lifts the requirement; an authority with `mqtt://` is refused. The password is kept in NVS, which is not encrypted on this board. Not tried on a board.
 
 ## Rules
 
