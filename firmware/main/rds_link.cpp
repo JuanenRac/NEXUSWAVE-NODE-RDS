@@ -12,12 +12,14 @@
 #include <string>
 
 #include "cJSON.h"
+#include "console.hpp"
 #include "esp_crt_bundle.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "mqtt_client.h"
+#include "mqtt_link.hpp"
 #include "nvs.h"
 #include "rds_order.hpp"
 
@@ -27,6 +29,7 @@ namespace {
 constexpr const char* kTag = "nexuswave-rds";
 constexpr const char* kNamespace = "rds";
 constexpr const char* kKey = "settings";
+constexpr const char* kMqttNamespace = "rds-mqtt";
 constexpr int kBufferBytes = 20 * 1024;  // a whole order: the settings, escaped, and the envelope
 constexpr std::uint32_t kHeartbeatMs = 10000;
 
@@ -54,6 +57,38 @@ public:
     }
 };
 
+// NVS is not encrypted on this board: whoever holds it can read the password.
+class NvsMqttLinkStore : public MqttLinkStore {
+public:
+    std::string load(const char* key) override {
+        nvs_handle_t handle;
+        if (nvs_open(kMqttNamespace, NVS_READONLY, &handle) != ESP_OK) return {};
+        std::string out;
+        std::size_t length = 0;
+        if (nvs_get_blob(handle, key, nullptr, &length) == ESP_OK && length > 0 && length <= kMaxMqttCaBytes) {
+            out.resize(length);
+            if (nvs_get_blob(handle, key, &out[0], &length) != ESP_OK) out.clear();
+        }
+        nvs_close(handle);
+        return out;
+    }
+
+    bool save(const char* key, const std::string& value) override {
+        nvs_handle_t handle;
+        if (nvs_open(kMqttNamespace, NVS_READWRITE, &handle) != ESP_OK) return false;
+        bool ok = false;
+        if (value.empty()) {
+            const esp_err_t erased = nvs_erase_key(handle, key);
+            ok = erased == ESP_OK || erased == ESP_ERR_NVS_NOT_FOUND;
+        } else {
+            ok = nvs_set_blob(handle, key, value.data(), value.size()) == ESP_OK;
+        }
+        ok = ok && nvs_commit(handle) == ESP_OK;
+        nvs_close(handle);
+        return ok;
+    }
+};
+
 const char* text_of(const cJSON* object, const char* key) {
     const cJSON* item = cJSON_GetObjectItemCaseSensitive(object, key);
     return cJSON_IsString(item) ? item->valuestring : nullptr;
@@ -65,15 +100,27 @@ public:
         command_topic_ = "nexuswave/" + node_id_ + "/node/command";
     }
 
-    void start(const std::string& uri) {
+    void start(const std::string& uri, const MqttLinkSettings& security) {
         if (orders_.restore()) ESP_LOGI(kTag, "the kept RDS settings are in use");
         if (uri.empty()) {
             ESP_LOGI(kTag, "mqtt_uri is empty: no link with the server");
             return;
         }
+        if (const char* refusal = mqtt_link_refusal(uri, security)) {
+            ESP_LOGE(kTag, "no link with the server: %s", refusal);
+            return;
+        }
+        if (uri.rfind("mqtt://", 0) == 0) ESP_LOGW(kTag, "the link with the broker is not encrypted");
+        security_ = security;  // the client is handed pointers into it
         esp_mqtt_client_config_t config = {};
         config.broker.address.uri = uri.c_str();
-        config.broker.verification.crt_bundle_attach = esp_crt_bundle_attach;
+        if (security_.ca.empty()) {
+            config.broker.verification.crt_bundle_attach = esp_crt_bundle_attach;
+        } else {
+            config.broker.verification.certificate = security_.ca.c_str();
+        }
+        if (!security_.user.empty()) config.credentials.username = security_.user.c_str();
+        if (!security_.password.empty()) config.credentials.authentication.password = security_.password.c_str();
         config.credentials.client_id = node_id_.c_str();
         config.buffer.size = kBufferBytes;
         config.task.stack_size = 12288;
@@ -170,6 +217,7 @@ private:
     RdsScheduler scheduler_{RdsProfile::kFull};  // declared before orders_, which holds a reference to it
     NvsRdsStore store_;
     RdsOrders orders_;
+    MqttLinkSettings security_;
     esp_mqtt_client_handle_t client_ = nullptr;
     std::atomic<bool> connected_{false};
     std::atomic<std::uint32_t> sent_{0};
@@ -177,9 +225,23 @@ private:
 
 }  // namespace
 
+namespace {
+
+NvsMqttLinkStore& mqtt_store() {
+    static NvsMqttLinkStore store;
+    return store;
+}
+
+}  // namespace
+
+void add_rds_commands() {
+    static MqttLinkConsole console(mqtt_store());
+    node_commands() = [](const std::string& line, std::string& answer) { return console.handle(line, answer); };
+}
+
 void start_rds_link(const Settings& settings) {
     static Link link(settings.node_id);
-    link.start(settings.mqtt_uri);
+    link.start(settings.mqtt_uri, load_mqtt_link(mqtt_store()));
 }
 
 }  // namespace nexuswave::esp

@@ -5,4 +5,7 @@
 #include "nexuswave_platform.hpp"
 #include "rds_link.hpp"
 
-extern "C" void app_main(void) { nexuswave::esp::start_rds_link(nexuswave::esp::start_node("nexuswave-node-rds")); }
+extern "C" void app_main(void) {
+    nexuswave::esp::add_rds_commands();  // before the console starts
+    nexuswave::esp::start_rds_link(nexuswave::esp::start_node("nexuswave-node-rds"));
+}

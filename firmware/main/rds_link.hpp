@@ -7,6 +7,9 @@
 
 namespace nexuswave::esp {
 
+// Adds the `mqtt ...` commands to the serial console: user, password and authority of the broker.
+void add_rds_commands();
+
 // Puts the kept RDS settings in use and, with mqtt_uri set, listens for new ones and says that the node is alive.
 void start_rds_link(const Settings& settings);
 

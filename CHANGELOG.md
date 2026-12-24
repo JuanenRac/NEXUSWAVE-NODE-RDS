@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Common base of the nodes, copied from NEXUSWAVE-FIRMWARE: a node can add its own commands to the serial console.
+- MQTT: user, password, an authority of its own and TLS for the link with the broker, set on the serial port (`mqtt ...`, `docs/RDS.md`) and not listed by `show`. A password does not travel over `mqtt://` unless `mqtt plaintext 1`; a link without a user works as before. Host tests only, not run against a broker nor on a board.
 - The project manifest and the texts of the README files (eight languages) describe what the repository does today in place of calling it a skeleton.
 
 ## [0.0.3] - RDS data from the server
