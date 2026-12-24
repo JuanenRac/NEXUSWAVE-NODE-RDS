@@ -11,6 +11,10 @@
 - MQTT: user, password, an authority of its own and TLS for the link with the broker, set on the serial port (`mqtt ...`, `docs/RDS.md`) and not listed by `show`. A password does not travel over `mqtt://` unless `mqtt plaintext 1`; a link without a user works as before. Host tests only, not run against a broker nor on a board.
 - The project manifest and the texts of the README files (eight languages) describe what the repository does today in place of calling it a skeleton.
 
+### Changed
+
+- Project manifest: `evidence` is now `simulator`, from `tests/test_rds_order.cpp` (an order applied on a simulated node, `ctest`). The maturity does not change; nothing has run on hardware.
+
 ## [0.0.3] - RDS data from the server
 
 - README in eight languages (generated from NEXUSWAVE-DOCS): the RDS settings that travel from the server to the RDS node.
