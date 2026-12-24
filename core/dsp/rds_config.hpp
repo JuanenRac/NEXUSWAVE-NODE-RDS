@@ -28,6 +28,9 @@ constexpr std::size_t kRdsLongPsBytes = 32;    // the long programme name is UTF
 constexpr std::size_t kRdsMaxTitle = 64;       // RadioText Plus: the first tag holds 64 characters, the second 32
 constexpr std::size_t kRdsMaxArtist = 32;
 constexpr std::size_t kRdsMaxSequence = 32;
+constexpr std::size_t kRdsMaxPsFrames = 40;
+constexpr int kRdsLowestFrameRepeat = 2;  // a receiver wants to see a name twice before it shows it
+constexpr int kRdsHighestFrameRepeat = 99;
 
 // Frequencies are whole tenths of MHz: 987 is 98.7 MHz. Alternative frequencies cover 87.6 to 107.9 MHz.
 constexpr int kRdsLowestAf = 876;
@@ -48,14 +51,23 @@ struct RdsOtherNetwork {
     std::vector<std::pair<int, int>> mapped;  // frequency of this station, frequency of the other network
 };
 
+// One name of a list of names: the text is UTF-8, at most eight characters of the RDS set.
+struct RdsPsFrame {
+    int repeat = kRdsLowestFrameRepeat;  // complete transmissions before the next one
+    std::string text;
+};
+
 struct RdsConfig {
     std::uint16_t pi = 0;
     std::string ps;                 // static name, up to eight characters
     bool scroll = false;            // send scroll_text in eight character frames instead of the static name
+    bool framed = false;            // send ps_frames in turn instead of the static name
+    std::vector<RdsPsFrame> ps_frames;
     std::string scroll_text;        // up to 64 characters
     int scroll_step = 1;            // characters the window moves each time, 1 to 8
     int scroll_repeat = 2;          // complete transmissions of each frame, 2 to 16
     std::string radio_text;         // up to 64 characters; empty sends no RadioText
+    bool keep_ab = false;           // a changed RadioText does not flip the A/B flag, so receivers do not clear it
     std::uint8_t pty = 0;
     bool tp = false;
     bool ta = false;
@@ -135,6 +147,14 @@ inline std::vector<std::string> rds_validate(const RdsConfig& config) {
     if (!rds_detail::text_fits(config.ps, kRdsPsLength)) add("ps_invalid");
     if (!rds_detail::text_fits(config.scroll_text, kRdsTextLength) || (config.scroll && config.scroll_text.empty())) {
         add("scroll_text_invalid");
+    }
+    if (config.framed && config.ps_frames.empty()) add("ps_frame_invalid");
+    if (config.ps_frames.size() > kRdsMaxPsFrames) add("ps_frame_invalid");
+    for (const RdsPsFrame& frame : config.ps_frames) {
+        if (frame.repeat < kRdsLowestFrameRepeat || frame.repeat > kRdsHighestFrameRepeat ||
+            !rds_detail::text_fits(frame.text, kRdsPsLength)) {
+            add("ps_frame_invalid");
+        }
     }
     if (config.scroll_step < 1 || config.scroll_step > 8) add("scroll_step_invalid");
     if (config.scroll_repeat < 2 || config.scroll_repeat > 16) add("scroll_repeat_invalid");
@@ -311,11 +331,16 @@ inline bool apply_key(RdsConfig& config, const std::string& key, const std::stri
     if (key == "sequence") return read_sequence(value, config.sequence);
     if (key == "pi") return read_pi(value, config.pi);
     if (key == "ps") { config.ps = value; return true; }
-    if (key == "ps_mode") { config.scroll = value == "scroll"; return value == "scroll" || value == "static"; }
+    if (key == "ps_mode") {
+        config.scroll = value == "scroll";
+        config.framed = value == "frames";
+        return config.scroll || config.framed || value == "static";
+    }
     if (key == "scroll_text") { config.scroll_text = value; return true; }
     if (key == "scroll_step") return read_number(value, -999, 999, config.scroll_step);
     if (key == "scroll_repeat") return read_number(value, -999, 999, config.scroll_repeat);
     if (key == "radiotext") { config.radio_text = value; return true; }
+    if (key == "rt_ab") { config.keep_ab = value == "keep"; return value == "keep" || value == "change"; }
     if (key == "pty") {
         if (!read_number(value, 0, 255, number)) return false;
         config.pty = static_cast<std::uint8_t>(number);
@@ -384,6 +409,16 @@ inline RdsParseResult rds_parse(const std::string& text) {
                 !rds_detail::apply_other_key(networks.back(), key, value)) {
                 return result;
             }
+        } else if (key == "ps_frame") {
+            // "repeat:text"; this key, and only this one, is repeated: one line for each name of the list.
+            const std::size_t colon = value.find(':');
+            RdsPsFrame frame;
+            if (colon == std::string::npos || result.config.ps_frames.size() >= kRdsMaxPsFrames ||
+                !rds_detail::read_number(value.substr(0, colon), 0, 999, frame.repeat)) {
+                return result;
+            }
+            frame.text = value.substr(colon + 1);
+            result.config.ps_frames.push_back(frame);
         } else if (!seen.insert(key).second || !rds_detail::apply_key(result.config, key, value)) {
             return result;
         }
