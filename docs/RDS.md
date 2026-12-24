@@ -1,6 +1,6 @@
 # RDS settings and groups
 
-The coder follows the field layout of IEC 62106 (EN 50067). It produces groups only: nothing here generates RF, and no receiver has decoded them. No conformity is claimed. It is tried with host tests (`tests/test_rds_full.cpp`).
+The coder follows the field layout of IEC 62106 (EN 50067). It is the RDS engine of NEXUSWAVE-AUDIO-DSP, kept here as a locked copy in `core/dsp/` (change it there, then run `python tools/sync_audio_dsp.py`). The node produces groups only; AUDIO-DSP modulates the same groups into the composite, tried there in simulation. Nothing here generates RF, and no receiver has decoded them. No conformity is claimed. It is tried with host tests (`tests/test_rds_full.cpp`).
 
 ## What is sent
 
@@ -60,7 +60,7 @@ The settings reach the node as the order `rds.apply` of NEXUSWAVE-SERVER (`POST 
 
 Refused settings leave the ones in use as they are. The accepted text is kept and is in use again after a restart. An expired order is refused when the node knows the time (`set ntp_server <server>`); without it the time limit is applied by the server only. A retained message is ignored and the session is clean, so an order sent while the node is away is not delivered later.
 
-The firmware subscribes when `mqtt_uri` is set (serial console, `set mqtt_uri mqtts://host:8883`, then `reboot`) and says it is alive every 10 seconds. `node_id` has to be lower case letters, digits and hyphens, or there is no link. Who may publish on these topics is a matter of the broker: turn its anonymous access off and give the node an account (see "Signing in to the broker"). `core/rds_order.hpp` and `core/rds_link_app.hpp` are tried with host tests (`tests/test_rds_order.cpp`); the MQTT link is the one of the common base (NEXUSWAVE-FIRMWARE, `docs/NODE_BASICS.md`), only built for the chip and never run on a board. The node also takes `identify` and `restart`.
+The firmware subscribes when `mqtt_uri` is set (serial console, `set mqtt_uri mqtts://host:8883`, then `reboot`) and says it is alive every 10 seconds. `node_id` has to be lower case letters, digits and hyphens, or there is no link. Who may publish on these topics is a matter of the broker: turn its anonymous access off and give the node an account (see "Signing in to the broker"). `core/dsp/rds_order.hpp` and `core/rds_link_app.hpp` are tried with host tests (`tests/test_rds_order.cpp`); the MQTT link is the one of the common base (NEXUSWAVE-FIRMWARE, `docs/NODE_BASICS.md`), only built for the chip and never run on a board. The node also takes `identify` and `restart`.
 
 ## Signing in to the broker
 

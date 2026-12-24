@@ -10,7 +10,7 @@
 #include <string>
 #include <vector>
 
-#include "../core/rds_scheduler.hpp"
+#include "../core/rds_engine.hpp"
 
 static int failures = 0;
 #define CHECK(condition) \

@@ -1,4 +1,4 @@
-// NEXUSWAVE-NODE-RDS - the settings of the RDS of a station: model, strict validation and text form.
+// NEXUSWAVE-AUDIO-DSP - the settings of the RDS of a station: model, strict validation and text form.
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 //
 // The same rules and the same text form are used by the editor of NEXUSWAVE-STUDIO (docs/RDS.md).
@@ -15,7 +15,7 @@
 
 #include "rds_charset.hpp"
 
-namespace nexuswave {
+namespace nexuswave::dsp {
 
 constexpr std::size_t kRdsPsLength = 8;
 constexpr std::size_t kRdsTextLength = 64;  // RadioText and scrolling text
@@ -305,4 +305,4 @@ inline RdsParseResult rds_parse(const std::string& text) {
     return result;
 }
 
-}  // namespace nexuswave
+}  // namespace nexuswave::dsp

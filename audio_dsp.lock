@@ -1,0 +1,15 @@
+{
+  "source": "NEXUSWAVE-AUDIO-DSP",
+  "version": "0.0.2",
+  "files": {
+    "rds_block.hpp": "b425c96b8ff89b89fc5e26168bc752a8f805eff31d3af2cd74b96a0631a539f9",
+    "rds_charset.hpp": "531082094ae9d028bbe8f269eeb305b615cda9b6787d5a72e4de9f0cf35b9cc8",
+    "rds_config.hpp": "5980f330460b3c3dd3fde87ffd347e6ee85b411cedfb4978a98a0d65687229ee",
+    "rds_encoder.hpp": "049bf01b166239393fb886b90749c413a64cf664618813c8777a3bbccab4a935",
+    "rds_group.hpp": "00bdb7c1a820cc232f08922f7bd4c6e8f71b65f84af345a17e985744bd2e74c4",
+    "rds_modulator.hpp": "1d7896bdef11fce85357c8c999fa82bb84a63aeaa4a750d69250625ece6b0e95",
+    "rds_order.hpp": "022dbdb093fa237219d116a680b0c3e06038cb0731135b657efca82c735156ba",
+    "rds_profile.hpp": "287fc0c7fdb728bcd0c8007ef7ec5a58f1864267ef85c424091562803dcd6e80",
+    "rds_scheduler.hpp": "6679dfc1619662b943f5e52cc38bddb06b3a23d5adc7190014556bd9a2e478c6"
+  }
+}
