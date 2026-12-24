@@ -23,8 +23,8 @@ namespace nexuswave::dsp {
 
 constexpr int kRds14bRepeats = 4;  // groups 14B sent when the announcement of another network changes
 
-// Rotates 0A, 2A, 0A, 14A (a slot with nothing to say becomes 0A, so half of the groups or more are 0A). Clock time
-// goes first when a new minute begins. No group at all until valid settings have been accepted.
+// Rotates 0A, 2A, 0A, 14A. Without other networks to announce, the slot of the 14A carries RadioText too; a slot with
+// nothing to say becomes 0A, so half of the groups or more are 0A. Clock time goes first when a new minute begins. No group at all until valid settings have been accepted.
 class RdsScheduler {
 public:
     explicit RdsScheduler(RdsProfile profile = RdsProfile::kBasic) : profile_(profile) {}
@@ -98,6 +98,8 @@ public:
     std::optional<RdsGroup> next(std::optional<std::uint64_t> utc_seconds = std::nullopt) {
         if (!configured_) return std::nullopt;
 
+        // Without the time the minute is not followed: when it comes back, the next group 4A waits for a new minute.
+        if (!utc_seconds.has_value()) minute_.reset();
         if (config_.clock && profile_sends(profile_, 4) && utc_seconds.has_value()) {
             const std::uint64_t minute = *utc_seconds / 60U;
             // Sent only when the minute is seen to change, so the time it carries is the one that just began.
@@ -116,13 +118,15 @@ public:
 
         const int slot = slot_;
         slot_ = (slot_ + 1) & 3;
-        if (slot == 1 && profile_sends(profile_, 2) && !text_.empty()) {
+        const bool other_networks = profile_sends(profile_, 14) && !eon_.empty();
+        const bool text_slot = slot == 1 || (slot == 3 && !other_networks);
+        if (text_slot && profile_sends(profile_, 2) && !text_.empty()) {
             const int segments = static_cast<int>(text_.size() / 4);
             const RdsGroup group = rds_group_2a(config_.pi, config_.tp, config_.pty, ab_, text_, text_segment_);
             text_segment_ = (text_segment_ + 1) % segments;
             return group;
         }
-        if (slot == 3 && profile_sends(profile_, 14) && !eon_.empty()) {
+        if (slot == 3 && other_networks) {
             const auto& entry = eon_[eon_at_];
             eon_at_ = (eon_at_ + 1) % eon_.size();
             return rds_group_14a(config_, config_.other_networks[entry.first], entry.second.first, entry.second.second);

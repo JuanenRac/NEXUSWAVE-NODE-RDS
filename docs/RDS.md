@@ -18,7 +18,7 @@ The profile chooses: basic sends 0A; advanced adds 2A; full adds 4A, 14A and 14B
 
 ## Order
 
-`RdsScheduler` rotates 0A, 2A, 0A, 14A; a slot with nothing to say becomes 0A. A 4A group goes first when a new minute begins (only if the time is given to `next`). When TA of another network changes, four 14B groups go first. Nothing is sent until valid settings are accepted, and invalid settings never replace the ones in use.
+`RdsScheduler` rotates 0A, 2A, 0A, 14A; without other networks the slot of 14A carries RadioText too, and a slot with nothing to say becomes 0A. A 4A group goes first when a new minute begins (only if the time is given to `next`). When TA of another network changes, four 14B groups go first. Nothing is sent until valid settings are accepted, and invalid settings never replace the ones in use.
 
 ## Settings
 
