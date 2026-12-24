@@ -35,13 +35,13 @@ GPL-3.0-or-later - see LICENSE
 
 | | |
 |---|---|
-| Tests | 10 (`ctest`, `unittest`) |
+| Tests | 11 (`ctest`, `unittest`) |
 
 ## Overview
 
 NEXUSWAVE is a modular platform of nodes, subsystems and tools to generate, process, distribute, monitor and control analog FM broadcast. It works with MPX baseband; it does not generate or amplify RF.
 
-RDS generation as its own unit or as a subsystem of another node, with basic, advanced and full data profiles over one engine that lives in AUDIO-DSP. The platform is not chosen. Today it has, tried only with host tests: the three data profiles, the RDS engine of AUDIO-DSP as a locked copy (groups 0A, 2A, 4A, 14A and 14B, a scheduler, and settings with strict validation in a text form that NEXUSWAVE-STUDIO edits). The same engine feeds the modulator of AUDIO-DSP, tried there in simulation; this node does not generate the subcarrier yet and no radio receiver has decoded it. The settings can also arrive from the server as the order rds.apply, tried on a simulated node; the firmware that receives it over MQTT has never run on a board. For the Waveshare ESP32-P4-ETH board its firmware also has the network, the settings on the serial port and signed updates (from a package or from GitHub, both off by default); it has not run on the board. It also takes a list of station names, and its web panel shows the RDS settings the node holds. The panel also shows the list of station names received and the RadioText.
+RDS generation as its own unit or as a subsystem of another node, with basic, advanced and full data profiles over one engine that lives in AUDIO-DSP. The platform is not chosen. Today it has, tried only with host tests: the three data profiles, the RDS engine of AUDIO-DSP as a locked copy (groups 0A, 2A, 4A, 14A and 14B, a scheduler, and settings with strict validation in a text form that NEXUSWAVE-STUDIO edits). The same engine feeds the modulator of AUDIO-DSP, tried there in simulation; this node does not generate the subcarrier yet and no radio receiver has decoded it. The settings can also arrive from the server as the order rds.apply, tried on a simulated node; the firmware that receives it over MQTT has never run on a board. For the Waveshare ESP32-P4-ETH board its firmware also has the network, the settings on the serial port and signed updates (from a package or from GitHub, both off by default); it has not run on the board. It also takes a list of station names, and its web panel shows the RDS settings the node holds. The panel also shows the list of station names received and the RadioText. The node also holds the UECP, now playing and timetable inputs, off by default, and its web panel says which are on; the subcarrier is still not generated on the chip. Tried over the loopback of a PC, not on a board.
 
 ## Project status
 
