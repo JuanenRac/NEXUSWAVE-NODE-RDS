@@ -7,4 +7,5 @@
 
 extern "C" void app_main(void) {
     nexuswave::esp::start_node("nexuswave-node-rds", nexuswave::Settings{}, nexuswave::esp::rds_app());
+    nexuswave::esp::start_rds_inputs();
 }

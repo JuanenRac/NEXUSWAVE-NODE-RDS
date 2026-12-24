@@ -22,6 +22,21 @@
 namespace nexuswave::dsp {
 
 constexpr int kRds14bRepeats = 4;  // groups 14B sent when the announcement of another network changes
+constexpr std::size_t kRdsMaxWaiting = 64;  // free groups given with send_once and not sent yet
+
+// A group whose blocks the station writes: version B carries the PI in block C.
+inline RdsGroup rds_group_free(std::uint16_t pi, bool tp, std::uint8_t pty, const RdsFreeGroup& group) {
+    return rds_make_group({pi, rds_block_b(static_cast<unsigned>(group.type), group.version_b, tp, pty,
+                                           static_cast<unsigned>(group.low)),
+                           group.version_b ? pi : static_cast<std::uint16_t>(group.c), static_cast<std::uint16_t>(group.d)});
+}
+
+// Group 3A: announces one open data application.
+inline RdsGroup rds_group_3a(std::uint16_t pi, bool tp, std::uint8_t pty, const RdsOda& oda) {
+    const unsigned where = (static_cast<unsigned>(oda.type) << 1) | (oda.version_b ? 1U : 0U);
+    return rds_make_group({pi, rds_block_b(3, false, tp, pty, where), static_cast<std::uint16_t>(oda.message),
+                           static_cast<std::uint16_t>(oda.aid)});
+}
 
 // Rotates 0A, 2A, 0A and a fourth slot. That slot takes in turn what there is to say among: the other networks (14A),
 // or RadioText again when there is none, the programme type name (10A), the country and language codes (1A), the long
@@ -87,7 +102,6 @@ public:
         codes_.clear();
         if (config.ecc >= 0) codes_.emplace_back(0U, static_cast<unsigned>(config.ecc));
         if (config.lic >= 0) codes_.emplace_back(3U, static_cast<unsigned>(config.lic));
-        code_at_ = 0;
 
         std::string name;
         rds_encode_text(config.scroll ? config.scroll_text : config.ps, name);
@@ -119,15 +133,34 @@ public:
         for (std::size_t n = 0; n < config_.other_networks.size(); ++n) {
             for (const auto& variant : rds_eon_variants(config_.other_networks[n])) eon_.push_back({n, variant});
         }
-        eon_at_ = 0;
-        af_ = rds_af_pairs(config_.af);
-        af_at_ = 0;
+        // A rotation goes on where it was, so settings that arrive often do not keep it at its first entry.
+        std::vector<std::uint16_t> pairs = rds_af_pairs(config_.af);
+        if (pairs != af_) {
+            af_ = std::move(pairs);
+            af_at_ = 0;
+        }
         configured_ = true;
         return errors;
     }
 
-    // True once valid settings have been accepted: before that there is no group to send.
-    bool configured() const { return configured_; }
+    // True while there are groups to send: valid settings have been accepted and the output is not switched off.
+    bool configured() const { return configured_ && !muted_; }
+
+    // True once valid settings have been accepted.
+    bool has_settings() const { return configured_; }
+
+    // Switches the whole RDS output off and on again; the settings stay.
+    void set_muted(bool muted) { muted_ = muted; }
+    bool muted() const { return muted_; }
+
+    // A free group sent once, as soon as it can. False when it is not a group a station may fill or too many wait.
+    bool send_once(const RdsFreeGroup& group) {
+        if (!configured_ || waiting_.size() >= kRdsMaxWaiting || !rds_free_type_allowed(config_, group.type, group.version_b)) {
+            return false;
+        }
+        waiting_.push_back(group);
+        return true;
+    }
 
     // The settings in use.
     const RdsConfig& config() const { return config_; }
@@ -144,7 +177,7 @@ public:
 
     // The next group. utc_seconds is the time now, in seconds since 1970-01-01 UTC, or nothing when it is not known.
     std::optional<RdsGroup> next(std::optional<std::uint64_t> utc_seconds = std::nullopt) {
-        if (!configured_) return std::nullopt;
+        if (!configured()) return std::nullopt;
 
         // Without the time the minute is not followed: when it comes back, the next group 4A waits for a new minute.
         if (!utc_seconds.has_value()) minute_.reset();
@@ -164,10 +197,24 @@ public:
             return rds_group_14b(config_, other);
         }
 
+        // Groups given once go before the rotation, never two in a row, so the name keeps its place.
+        if (!waiting_.empty() && !last_waiting_ && profile_ == RdsProfile::kFull) {
+            const RdsFreeGroup group = waiting_.front();
+            waiting_.pop_front();
+            last_waiting_ = true;
+            return rds_group_free(config_.pi, config_.tp, config_.pty, group);
+        }
+        last_waiting_ = false;
+
         if (!config_.sequence.empty()) {
             const int type = config_.sequence[sequence_at_ % config_.sequence.size()];
             sequence_at_ = (sequence_at_ + 1) % config_.sequence.size();
-            const std::optional<RdsGroup> group = type == 0 ? std::nullopt : group_of(type);
+            std::optional<RdsGroup> group = type == 0 ? std::nullopt : group_of(type);
+            if (type == 3 && !config_.oda.empty()) {  // RadioText Plus and the other applications in turn
+                sequence_oda_turn_ = !sequence_oda_turn_;
+                if (!group.has_value() || sequence_oda_turn_) group = group_of(kOda);
+            }
+            if (type != 0 && !group.has_value()) group = free_of(type);
             return group.has_value() ? *group : name_group();
         }
 
@@ -185,12 +232,21 @@ public:
 private:
     // The group of that type (version A), or nothing when the settings or the profile have none to send.
     std::optional<RdsGroup> group_of(int type) {
-        if (!profile_sends(profile_, type)) return std::nullopt;
         const std::uint16_t pi = config_.pi;
         const bool tp = config_.tp;
         const std::uint8_t pty = config_.pty;
+        if (type == kOda || type == kFree) {
+            // Only the full profile sends what the station writes itself.
+            if (profile_ != RdsProfile::kFull) return std::nullopt;
+            if (type == kOda && !config_.oda.empty()) return rds_group_3a(pi, tp, pty, config_.oda[oda_at_++ % config_.oda.size()]);
+            if (type == kFree && !config_.free_groups.empty()) {
+                return rds_group_free(pi, tp, pty, config_.free_groups[free_at_++ % config_.free_groups.size()]);
+            }
+            return std::nullopt;
+        }
+        if (!profile_sends(profile_, type)) return std::nullopt;
         if (type == 1 && !codes_.empty()) {
-            const auto& code = codes_[code_at_];
+            const auto& code = codes_[code_at_ % codes_.size()];
             code_at_ = (code_at_ + 1) % codes_.size();
             return rds_group_1a(pi, tp, pty, code.first, code.second);
         }
@@ -210,7 +266,7 @@ private:
             return rds_group_11a_rtplus(pi, tp, pty, toggle_, tags_.first, tags_.second);
         }
         if (type == 14 && !eon_.empty()) {
-            const auto& entry = eon_[eon_at_];
+            const auto& entry = eon_[eon_at_ % eon_.size()];
             eon_at_ = (eon_at_ + 1) % eon_.size();
             return rds_group_14a(config_, config_.other_networks[entry.first], entry.second.first, entry.second.second);
         }
@@ -223,11 +279,21 @@ private:
         return std::nullopt;
     }
 
+    // The next free group of the settings that has that type, version A.
+    std::optional<RdsGroup> free_of(int type) {
+        if (profile_ != RdsProfile::kFull) return std::nullopt;
+        for (std::size_t tried = 0; tried < config_.free_groups.size(); ++tried) {
+            const RdsFreeGroup& group = config_.free_groups[free_at_++ % config_.free_groups.size()];
+            if (group.type == type && !group.version_b) return rds_group_free(config_.pi, config_.tp, config_.pty, group);
+        }
+        return std::nullopt;
+    }
+
     // What the fourth slot sends now: each kind that has something to say, in turn.
     std::optional<RdsGroup> extra_group() {
         const bool networks = profile_sends(profile_, 14) && !eon_.empty();
-        const int kinds[] = {networks ? 14 : 2, 10, 1, 15, 11};
-        constexpr int count = 5;
+        const int kinds[] = {networks ? 14 : 2, 10, 1, 15, 11, kOda, kFree};
+        constexpr int count = 7;
         for (int tried = 0; tried < count; ++tried) {
             int type = kinds[extra_at_];
             extra_at_ = (extra_at_ + 1) % count;
@@ -269,8 +335,17 @@ private:
         return group;
     }
 
+    static constexpr int kOda = 16;  // not group types: the turns of the announcements and of the free groups
+    static constexpr int kFree = 17;
+
     RdsProfile profile_;
     RdsConfig config_;
+    bool muted_ = false;
+    std::deque<RdsFreeGroup> waiting_;
+    bool last_waiting_ = false;
+    bool sequence_oda_turn_ = false;
+    std::size_t free_at_ = 0;
+    std::size_t oda_at_ = 0;
     bool configured_ = false;
     bool signal_stereo_ = true;
 
