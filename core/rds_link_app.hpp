@@ -54,6 +54,13 @@ public:
                         {"tp", flag(config.tp), ""},
                         {"ta", flag(config.ta), ""},
                         {"stereo", flag(config.stereo), ""}};
+        if (!config.long_ps.empty()) out.readings.push_back({"long_ps", config.long_ps, ""});
+        // The list of names that was received, in its order: each one with the times it is sent before the next.
+        out.readings.push_back({"ps_list", flag(config.framed), ""});
+        for (std::size_t i = 0; i < config.ps_frames.size(); ++i) {
+            out.readings.push_back({"ps_frame_" + std::to_string(i + 1),
+                                    config.ps_frames[i].text + "  x" + std::to_string(config.ps_frames[i].repeat), ""});
+        }
         return true;
     }
 

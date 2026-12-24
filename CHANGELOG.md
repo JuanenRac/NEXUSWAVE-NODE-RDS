@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Web panel: shows the list of programme service names (PS frames) received, with how often each one is sent and whether the list is in use, the long name and the RadioText. Texts of a station are shown as received. Tried on a PC, not on a board.
 - The locked copy of the RDS engine is refreshed: the node takes a list of programme service names (`ps_mode=frames`, `ps_frame`) and `rt_ab=keep`. The server and NEXUSWAVE-STUDIO use them for names that change and for the timetable.
 - The web panel shows the RDS settings the node holds (PI, station name, RadioText, programme type, traffic flags, stereo), or that there are none. The subcarrier is still not generated on the chip. Host tests; not run on a board.
 - Common base copied from NEXUSWAVE-FIRMWARE: the web panel has a section with the readings and a new look in white, silver and blue.
