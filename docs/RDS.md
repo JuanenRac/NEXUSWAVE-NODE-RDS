@@ -32,11 +32,13 @@ A text of `key=value` lines in UTF-8, at most 8192 bytes, that begins with `nexu
 |---|---|---|
 | `pi` | four hexadecimal digits in capitals, the first not 0 | none, required |
 | `ps` | up to 8 characters | empty |
-| `ps_mode` | `static` or `scroll` | `static` |
+| `ps_mode` | `static`, `scroll` or `frames` | `static` |
+| `ps_frame` | `REPEAT:TEXT`, one line for each name of the list: 2 to 99 complete transmissions and up to 8 characters; at most 40 lines, used with `frames` | none |
 | `scroll_text` | up to 64 characters, required when scrolling | empty |
 | `scroll_step` | 1 to 8 characters | 1 |
 | `scroll_repeat` | 2 to 16 transmissions of each frame | 2 |
 | `radiotext` | up to 64 characters; empty sends none | empty |
+| `rt_ab` | `change` flips the A/B flag when the RadioText changes, `keep` does not | `change` |
 | `pty` | 0 to 31 | 0 |
 | `tp`, `ta` | 0 or 1 | 0 |
 | `music`, `stereo` | 0 or 1 | 1 |
@@ -96,7 +98,7 @@ With `mqtts://` the certificate of the broker is always checked, and its name ha
 |---|---|
 | `pi_invalid` | PI missing or with country code 0 |
 | `ps_invalid`, `scroll_text_invalid`, `radiotext_invalid` | too long, or a character outside the table |
-| `scroll_step_invalid`, `scroll_repeat_invalid`, `pty_invalid`, `clock_offset_invalid` | out of range |
+| `ps_frame_invalid`, `scroll_step_invalid`, `scroll_repeat_invalid`, `pty_invalid`, `clock_offset_invalid` | out of range |
 | `af_invalid` | out of range, repeated or more than 25 |
 | `ta_without_tp` | TA without TP and no other network with TP |
 | `eon_too_many` | more than 8 networks |

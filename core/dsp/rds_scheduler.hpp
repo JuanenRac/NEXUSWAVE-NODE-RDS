@@ -42,7 +42,7 @@ public:
         text = rds_radiotext_data(text);
         if (text != text_) {
             // A new message flips the flag, so receivers clear what they had.
-            if (configured_) ab_ = !ab_;
+            if (configured_ && !config.keep_ab) ab_ = !ab_;
             text_ = text;
             text_segment_ = 0;
         }
@@ -93,9 +93,22 @@ public:
         rds_encode_text(config.scroll ? config.scroll_text : config.ps, name);
         std::vector<std::string> frames = config.scroll ? rds_scroll_frames(name, config.scroll_step)
                                                         : std::vector<std::string>{programme_service(name)};
+        std::vector<int> repeats(frames.size(), config.scroll_repeat);
+        if (config.framed) {
+            frames.clear();
+            repeats.clear();
+            for (const RdsPsFrame& frame : config.ps_frames) {
+                std::string codes;
+                rds_encode_text(frame.text, codes);
+                frames.push_back(programme_service(codes));
+                repeats.push_back(frame.repeat);
+            }
+        }
         // Compared with what is about to go on air, so that a change taken back before it started is taken back too.
-        if (frames != (frames_changed_ ? next_frames_ : frames_)) {
+        if (frames != (frames_changed_ ? next_frames_ : frames_) ||
+            repeats != (frames_changed_ ? next_repeats_ : repeats_)) {
             next_frames_ = std::move(frames);
+            next_repeats_ = std::move(repeats);
             frames_changed_ = true;
         }
 
@@ -231,10 +244,11 @@ private:
         if (segment_ == 0) {
             if (frames_changed_) {
                 frames_ = next_frames_;
+                repeats_ = next_repeats_;
                 frames_changed_ = false;
                 frame_ = 0;
                 sent_ = 0;
-            } else if (config_.scroll && sent_ >= config_.scroll_repeat) {
+            } else if (frames_.size() > 1 && sent_ >= repeats_[frame_]) {
                 frame_ = (frame_ + 1) % frames_.size();
                 sent_ = 0;
             }
@@ -262,6 +276,8 @@ private:
 
     std::vector<std::string> frames_;
     std::vector<std::string> next_frames_;
+    std::vector<int> repeats_;       // of each frame of frames_
+    std::vector<int> next_repeats_;
     bool frames_changed_ = false;
     std::size_t frame_ = 0;
     int sent_ = 0;
