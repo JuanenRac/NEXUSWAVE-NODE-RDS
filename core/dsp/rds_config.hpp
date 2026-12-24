@@ -23,6 +23,11 @@ constexpr std::size_t kRdsMaxAf = 25;
 constexpr std::size_t kRdsMaxOtherNetworks = 8;
 constexpr std::size_t kRdsMaxMapped = 4;
 constexpr std::size_t kRdsMaxFileBytes = 8192;
+constexpr std::size_t kRdsPtynLength = 8;
+constexpr std::size_t kRdsLongPsBytes = 32;    // the long programme name is UTF-8: bytes, not characters
+constexpr std::size_t kRdsMaxTitle = 64;       // RadioText Plus: the first tag holds 64 characters, the second 32
+constexpr std::size_t kRdsMaxArtist = 32;
+constexpr std::size_t kRdsMaxSequence = 32;
 
 // Frequencies are whole tenths of MHz: 987 is 98.7 MHz. Alternative frequencies cover 87.6 to 107.9 MHz.
 constexpr int kRdsLowestAf = 876;
@@ -63,6 +68,13 @@ struct RdsConfig {
     bool clock = false;
     int clock_offset = 0;           // half hours
     std::vector<RdsOtherNetwork> other_networks;
+    std::string ptyn;               // programme type name, up to eight characters; empty sends none (group 10A)
+    int ecc = -1;                   // extended country code (group 1A); -1 sends none
+    int lic = -1;                   // language identification code, 0 to 127 (group 1A); -1 sends none
+    std::string long_ps;            // long programme name, up to 32 bytes of UTF-8 (group 15A)
+    std::string rtplus_title;       // RadioText Plus: the part of radio_text that is the title of what plays
+    std::string rtplus_artist;      // and the part that is its artist (groups 3A and 11A)
+    std::vector<int> sequence;      // group types (version A) in the order they are sent; empty: the engine chooses
 };
 
 // The country code, the first of the four hexadecimal digits, is never zero.
@@ -73,6 +85,30 @@ namespace rds_detail {
 inline bool text_fits(const std::string& text, std::size_t maximum) {
     std::string codes;
     return rds_encode_text(text, codes) && codes.size() <= maximum;
+}
+
+// UTF-8 that is well formed and has no control character.
+inline bool long_text_valid(const std::string& text) {
+    if (text.size() > kRdsLongPsBytes) return false;
+    std::size_t at = 0;
+    char32_t character = 0;
+    while (at < text.size()) {
+        if (!rds_read_utf8(text, at, character) || character < 0x20 || character == 0x7F) return false;
+    }
+    return true;
+}
+
+// A RadioText Plus tag names a part of the RadioText.
+inline bool tag_valid(const std::string& tag, const std::string& radio_text) {
+    if (tag.empty()) return true;
+    std::string part;
+    std::string whole;
+    return rds_encode_text(tag, part) && rds_encode_text(radio_text, whole) && part.size() <= kRdsMaxTitle &&
+           whole.find(part) != std::string::npos;
+}
+
+inline bool sequence_type_known(int type) {
+    return type == 0 || type == 1 || type == 2 || type == 3 || type == 10 || type == 11 || type == 14 || type == 15;
 }
 
 inline bool af_list_valid(const std::vector<int>& list) {
@@ -107,6 +143,28 @@ inline std::vector<std::string> rds_validate(const RdsConfig& config) {
     if (!rds_detail::af_list_valid(config.af)) add("af_invalid");
     if (config.clock_offset < kRdsLowestOffset || config.clock_offset > kRdsHighestOffset) add("clock_offset_invalid");
     if (config.other_networks.size() > kRdsMaxOtherNetworks) add("eon_too_many");
+    if (!rds_detail::text_fits(config.ptyn, kRdsPtynLength)) add("ptyn_invalid");
+    if (config.ecc < -1 || config.ecc > 255) add("ecc_invalid");
+    if (config.lic < -1 || config.lic > 127) add("lic_invalid");
+    if (!rds_detail::long_text_valid(config.long_ps)) add("long_ps_invalid");
+    std::string artist;
+    if (!rds_detail::tag_valid(config.rtplus_title, config.radio_text)) add("rtplus_title_invalid");
+    if (!rds_detail::tag_valid(config.rtplus_artist, config.radio_text)) add("rtplus_artist_invalid");
+    // Two tags travel together: one of them has to fit in the shorter place.
+    if (rds_encode_text(config.rtplus_artist, artist) && artist.size() > kRdsMaxArtist && !config.rtplus_title.empty()) {
+        add("rtplus_artist_invalid");
+    }
+    if (!config.sequence.empty()) {
+        std::size_t names = 0;
+        bool known = config.sequence.size() <= kRdsMaxSequence;
+        for (const int type : config.sequence) {
+            known = known && rds_detail::sequence_type_known(type);
+            names += type == 0 ? 1U : 0U;
+        }
+        if (!known) add("sequence_invalid");
+        // The name, the traffic flags and the frequencies travel in 0A: it keeps at least two groups in five.
+        if (names * 5 < config.sequence.size() * 2) add("sequence_needs_0a");
+    }
     std::set<std::uint16_t> seen;
     bool other_traffic = false;
     for (const RdsOtherNetwork& other : config.other_networks) {
@@ -219,8 +277,38 @@ inline bool read_mapped(const std::string& text, std::vector<std::pair<int, int>
     return true;
 }
 
+// Two hexadecimal digits in capitals.
+inline bool read_byte(const std::string& text, int& value) {
+    std::uint16_t read = 0;
+    if (text.size() != 2 || !read_pi("00" + text, read)) return false;
+    value = read;
+    return true;
+}
+
+// "0A,2A,11A": group types, all of version A.
+inline bool read_sequence(const std::string& text, std::vector<int>& list) {
+    list.clear();
+    if (text.empty()) return true;
+    for (const std::string& part : split(text, ',')) {
+        int type = 0;
+        if (part.size() < 2 || part.back() != 'A' || !read_number(part.substr(0, part.size() - 1), 0, 15, type) ||
+            list.size() > kRdsMaxSequence) {
+            return false;
+        }
+        list.push_back(type);
+    }
+    return true;
+}
+
 inline bool apply_key(RdsConfig& config, const std::string& key, const std::string& value) {
     int number = 0;
+    if (key == "ptyn") { config.ptyn = value; return true; }
+    if (key == "ecc") { config.ecc = -1; return value.empty() || read_byte(value, config.ecc); }
+    if (key == "lic") { config.lic = -1; return value.empty() || read_byte(value, config.lic); }
+    if (key == "long_ps") { config.long_ps = value; return true; }
+    if (key == "rtplus_title") { config.rtplus_title = value; return true; }
+    if (key == "rtplus_artist") { config.rtplus_artist = value; return true; }
+    if (key == "sequence") return read_sequence(value, config.sequence);
     if (key == "pi") return read_pi(value, config.pi);
     if (key == "ps") { config.ps = value; return true; }
     if (key == "ps_mode") { config.scroll = value == "scroll"; return value == "scroll" || value == "static"; }

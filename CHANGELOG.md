@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- The locked copy of the RDS engine is refreshed, so the node takes and sends the programme type name, the country and language codes, the long programme name, RadioText Plus and a sequence of groups (keys `ptyn`, `ecc`, `lic`, `long_ps`, `rtplus_title`, `rtplus_artist`, `sequence`, `docs/RDS.md`). Settings without them behave as before. Host tests only.
 - The locked copy of the RDS engine is refreshed: without other networks to announce, their slot carries RadioText too, so it goes in one group of every two.
 
 - The node uses the RDS engine of NEXUSWAVE-AUDIO-DSP, the same that modulates the composite, as a locked copy in `core/dsp/` (`audio_dsp.lock`, `tools/sync_audio_dsp.py`); its own copy of the coder is gone. The groups sent and the order `rds.apply` behave as before, and the node's tests pass unchanged. The node itself still does not generate the subcarrier.

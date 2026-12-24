@@ -117,6 +117,27 @@ int main() {
     const auto group = scheduler.next();
     CHECK(group.has_value() && group->info[0] == pi);
 
+    // The keys of the station groups travel in the same order, and what breaks their rules is refused.
+    {
+        MemoryStore kept;
+        RdsScheduler engine(RdsProfile::kFull);
+        RdsOrders takes(engine, kept);
+        const std::string head = "nexuswave-rds=1\npi=E2C1\nradiotext=Volver\n";
+        CHECK(one(takes.handle(apply(head + "rtplus_title=Sur\n")), "nack", "rtplus_title_invalid"));
+        const auto taken = takes.handle(apply(head + "ptyn=Tangos\necc=E2\nrtplus_title=Volver\n"));
+        CHECK(taken.size() == 2 && taken[1].result == "done");
+        bool type_name = false;
+        bool country = false;
+        bool tags = false;
+        for (int i = 0; i < 40; ++i) {
+            const int kind = engine.next()->info[1] >> 12;
+            type_name = type_name || kind == 10;
+            country = country || kind == 1;
+            tags = tags || kind == 11;
+        }
+        CHECK(type_name && country && tags);
+    }
+
     // A store that fails keeps the settings in use.
     store.broken = true;
     const std::vector<RdsAnswer> failed = orders.handle(apply("nexuswave-rds=1\npi=C999\n"));

@@ -94,6 +94,83 @@ inline RdsGroup rds_group_14b(const RdsConfig& own, const RdsOtherNetwork& other
                            own.pi, other.pi});
 }
 
+constexpr std::uint16_t kRtPlusAid = 0x4BD7;  // application identification of RadioText Plus
+constexpr unsigned kRtPlusGroup = 11;         // the group the tags travel in, announced by 3A
+constexpr unsigned kRtPlusTitle = 1;          // content type ITEM.TITLE
+constexpr unsigned kRtPlusArtist = 4;         // content type ITEM.ARTIST
+
+// One tag of RadioText Plus: what it is, where it starts in the RadioText and how many characters follow the first one.
+struct RdsTag {
+    unsigned type = 0;  // 0: no tag
+    unsigned start = 0;
+    unsigned length = 0;
+};
+
+// The tags of a RadioText, both in codes of the table. The title goes first; a title of more than 32 characters only
+// fits there, and an artist alone takes that place.
+inline std::pair<RdsTag, RdsTag> rds_tags(const std::string& text, const std::string& title, const std::string& artist) {
+    const auto tag = [&text](const std::string& part, unsigned type) {
+        const std::size_t at = part.empty() ? std::string::npos : text.find(part);
+        if (at == std::string::npos) return RdsTag{};
+        return RdsTag{type, static_cast<unsigned>(at), static_cast<unsigned>(part.size() - 1)};
+    };
+    const RdsTag first = tag(title, kRtPlusTitle);
+    const RdsTag second = tag(artist, kRtPlusArtist);
+    return first.type != 0 ? std::make_pair(first, second) : std::make_pair(second, RdsTag{});
+}
+
+// Group 3A: says that the groups 11A carry RadioText Plus.
+inline RdsGroup rds_group_3a_rtplus(std::uint16_t pi, bool tp, std::uint8_t pty) {
+    return rds_make_group({pi, rds_block_b(3, false, tp, pty, kRtPlusGroup << 1), 0, kRtPlusAid});
+}
+
+// Group 11A of RadioText Plus: the item toggle and running bits and two tags.
+inline RdsGroup rds_group_11a_rtplus(std::uint16_t pi, bool tp, std::uint8_t pty, bool toggle, const RdsTag& first,
+                                     const RdsTag& second) {
+    const bool running = first.type != 0;
+    const unsigned low = ((toggle ? 1U : 0U) << 4) | ((running ? 1U : 0U) << 3) | ((first.type >> 3) & 0x07U);
+    const std::uint16_t c = static_cast<std::uint16_t>(((first.type & 0x07U) << 13) | ((first.start & 0x3FU) << 7) |
+                                                      ((first.length & 0x3FU) << 1) | ((second.type >> 5) & 0x01U));
+    const std::uint16_t d = static_cast<std::uint16_t>(((second.type & 0x1FU) << 11) | ((second.start & 0x3FU) << 5) |
+                                                      (second.length & 0x1FU));
+    return rds_make_group({pi, rds_block_b(11, false, tp, pty, low), c, d});
+}
+
+// Group 1A: extended country code (variant 0) or language identification (variant 3); no programme item number.
+inline RdsGroup rds_group_1a(std::uint16_t pi, bool tp, std::uint8_t pty, unsigned variant, unsigned value) {
+    const std::uint16_t c = static_cast<std::uint16_t>(((variant & 0x07U) << 12) | (value & 0x0FFFU));
+    return rds_make_group({pi, rds_block_b(1, false, tp, pty, 0), c, 0});
+}
+
+// Group 10A: half of the programme type name, with its A/B flag.
+inline RdsGroup rds_group_10a(std::uint16_t pi, bool tp, std::uint8_t pty, bool ab, const std::string& name, int segment) {
+    const std::size_t at = static_cast<std::size_t>(segment & 1) * 4;
+    const auto byte = [&name](std::size_t i) {
+        return i < name.size() ? static_cast<unsigned>(static_cast<unsigned char>(name[i])) : 0x20U;
+    };
+    return rds_make_group({pi, rds_block_b(10, false, tp, pty, ((ab ? 1U : 0U) << 4) | static_cast<unsigned>(segment & 1)),
+                           rds_pair(byte(at), byte(at + 1)), rds_pair(byte(at + 2), byte(at + 3))});
+}
+
+// The bytes of a long programme name as sent: one shorter than 32 ends with a carriage return and fills its segment.
+inline std::string rds_long_ps_data(const std::string& text) {
+    std::string data = text.substr(0, kRdsLongPsBytes);
+    if (data.empty()) return data;
+    if (data.size() < kRdsLongPsBytes) data += '\r';
+    while (data.size() % 4 != 0) data += ' ';
+    return data;
+}
+
+// Group 15A: four bytes of the long programme name (from rds_long_ps_data).
+inline RdsGroup rds_group_15a(std::uint16_t pi, bool tp, std::uint8_t pty, const std::string& data, int segment) {
+    const std::size_t at = static_cast<std::size_t>(segment) * 4;
+    const auto byte = [&data](std::size_t i) {
+        return i < data.size() ? static_cast<unsigned>(static_cast<unsigned char>(data[i])) : 0x20U;
+    };
+    return rds_make_group({pi, rds_block_b(15, false, tp, pty, static_cast<unsigned>(segment) & 0x07U),
+                           rds_pair(byte(at), byte(at + 1)), rds_pair(byte(at + 2), byte(at + 3))});
+}
+
 // The variants of 14A that describe one network, in the order they are sent: 0 to 3 name, 4 alternative frequencies,
 // 5 to 8 mapped frequencies and 13 programme type and announcement.
 inline std::vector<std::pair<unsigned, std::uint16_t>> rds_eon_variants(const RdsOtherNetwork& other) {
