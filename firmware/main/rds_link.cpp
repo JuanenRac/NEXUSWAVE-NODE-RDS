@@ -49,7 +49,7 @@ NodeApp* rds_app() {
     static NvsRdsStore store;
     static RdsScheduler scheduler{RdsProfile::kFull};
     static RdsOrders orders(scheduler, store);
-    static RdsLinkApp app(orders);
+    static RdsLinkApp app(orders, &scheduler);
     if (orders.restore()) ESP_LOGI(kTag, "the kept RDS settings are in use");
     return &app;
 }
