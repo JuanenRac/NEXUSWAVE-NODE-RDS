@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- README (eight languages): the UECP, now playing and timetable inputs, the free groups and the number of automated tests.
 - RDS inputs on the node, all off by default and switched by keys of the settings text: UECP and "now playing" over TCP and a timetable of programmes; also free format groups and open data announcements. They are held by the node like the rest of the settings: the subcarrier is still not generated on the chip. Tried with host tests over the loopback of a PC only; not run on a board.
 - Web panel: says whether the RDS output, UECP, "now playing" and the timetable are on.
 - Web panel: shows the list of programme service names (PS frames) received, with how often each one is sent and whether the list is in use, the long name and the RadioText. Texts of a station are shown as received. Tried on a PC, not on a board.

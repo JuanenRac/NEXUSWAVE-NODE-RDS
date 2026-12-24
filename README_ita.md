@@ -35,13 +35,13 @@ GPL-3.0-or-later - see LICENSE
 
 | | |
 |---|---|
-| Test | 10 (`ctest`, `unittest`) |
+| Test | 11 (`ctest`, `unittest`) |
 
 ## Panoramica
 
 NEXUSWAVE è una piattaforma modulare di nodi, sottosistemi e strumenti per generare, elaborare, distribuire, sorvegliare e controllare la radiodiffusione FM analogica. Lavora con MPX in banda base; non genera né amplifica RF.
 
-Generazione RDS come apparato autonomo o come sottosistema di un altro nodo, con profili dati base, avanzato e completo su un unico motore in AUDIO-DSP. La piattaforma non è scelta. Oggi ci sono, provati solo con test su PC: i tre profili di dati e il motore RDS di AUDIO-DSP come copia bloccata (gruppi 0A, 2A, 4A, 14A e 14B, uno schedulatore e impostazioni con validazione rigorosa in un formato di testo che NEXUSWAVE-STUDIO modifica). Lo stesso motore alimenta il modulatore di AUDIO-DSP, provato lì in simulazione; questo nodo non genera ancora la sottoportante e nessun ricevitore radio l'ha decodificata. Le impostazioni possono arrivare anche dal server con il comando rds.apply, provato su un nodo simulato; il firmware che lo riceve via MQTT non è mai stato eseguito su una scheda. Per la scheda Waveshare ESP32-P4-ETH il firmware ha anche la rete, le impostazioni dalla porta seriale e gli aggiornamenti firmati (da un pacchetto o da GitHub, entrambi disattivati per impostazione predefinita); non è stato eseguito sulla scheda. Accetta anche un elenco di nomi dell'emittente, e il suo pannello web mostra le impostazioni RDS che il nodo conserva. Il pannello mostra anche l'elenco ricevuto dei nomi dell'emittente e il RadioText.
+Generazione RDS come apparato autonomo o come sottosistema di un altro nodo, con profili dati base, avanzato e completo su un unico motore in AUDIO-DSP. La piattaforma non è scelta. Oggi ci sono, provati solo con test su PC: i tre profili di dati e il motore RDS di AUDIO-DSP come copia bloccata (gruppi 0A, 2A, 4A, 14A e 14B, uno schedulatore e impostazioni con validazione rigorosa in un formato di testo che NEXUSWAVE-STUDIO modifica). Lo stesso motore alimenta il modulatore di AUDIO-DSP, provato lì in simulazione; questo nodo non genera ancora la sottoportante e nessun ricevitore radio l'ha decodificata. Le impostazioni possono arrivare anche dal server con il comando rds.apply, provato su un nodo simulato; il firmware che lo riceve via MQTT non è mai stato eseguito su una scheda. Per la scheda Waveshare ESP32-P4-ETH il firmware ha anche la rete, le impostazioni dalla porta seriale e gli aggiornamenti firmati (da un pacchetto o da GitHub, entrambi disattivati per impostazione predefinita); non è stato eseguito sulla scheda. Accetta anche un elenco di nomi dell'emittente, e il suo pannello web mostra le impostazioni RDS che il nodo conserva. Il pannello mostra anche l'elenco ricevuto dei nomi dell'emittente e il RadioText. Il nodo ha anche gli ingressi UECP, brano in corso e orario, spenti per impostazione predefinita, e il suo pannello web indica quali sono accesi; la sottoportante non è ancora generata sul chip. Provato in loopback su un PC, non su una scheda.
 
 ## Stato del progetto
 
