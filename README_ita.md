@@ -25,13 +25,13 @@ GPL-3.0-or-later - see LICENSE
 
 <p align="center">
   <img src="https://img.shields.io/badge/License-GPL--3.0--or--later-0284c7.svg" alt="License">
-  <img src="https://img.shields.io/badge/Version-0.0.5-1d4ed8.svg" alt="Version">
+  <img src="https://img.shields.io/badge/Version-0.0.6-1d4ed8.svg" alt="Version">
   <img src="https://img.shields.io/badge/Maturity-scaffolding-94a3b8.svg" alt="Maturity">
 </p>
 
 ---
 
-**A che punto è:** versione 0.0.5. Finora ci sono i primi pezzi funzionanti, provati solo con test automatici su PC; le altre funzioni descritte sotto sono previste. Nulla è stato provato su hardware reale.
+**A che punto è:** versione 0.0.6. Finora ci sono i primi pezzi funzionanti, provati solo con test automatici su PC; le altre funzioni descritte sotto sono previste. Nulla è stato provato su hardware reale.
 
 | | |
 |---|---|
@@ -41,7 +41,7 @@ GPL-3.0-or-later - see LICENSE
 
 NEXUSWAVE è una piattaforma modulare di nodi, sottosistemi e strumenti per generare, elaborare, distribuire, sorvegliare e controllare la radiodiffusione FM analogica. Lavora con MPX in banda base; non genera né amplifica RF.
 
-Generazione RDS come apparato autonomo o come sottosistema di un altro nodo, con profili dati base, avanzato e completo su un unico motore in AUDIO-DSP. La piattaforma non è scelta. Oggi ci sono, provati solo con test su PC: i tre profili di dati e il motore RDS di AUDIO-DSP come copia bloccata (gruppi 0A, 2A, 4A, 14A e 14B, uno schedulatore e impostazioni con validazione rigorosa in un formato di testo che NEXUSWAVE-STUDIO modifica). Lo stesso motore alimenta il modulatore di AUDIO-DSP, provato lì in simulazione; questo nodo non genera ancora la sottoportante e nessun ricevitore radio l'ha decodificata. Le impostazioni possono arrivare anche dal server con il comando rds.apply, provato su un nodo simulato; il firmware che lo riceve via MQTT non è mai stato eseguito su una scheda. Per la scheda Waveshare ESP32-P4-ETH il firmware ha anche la rete, le impostazioni dalla porta seriale e gli aggiornamenti firmati (da un pacchetto o da GitHub, entrambi disattivati per impostazione predefinita); non è stato eseguito sulla scheda. Accetta anche un elenco di nomi dell'emittente, e il suo pannello web mostra le impostazioni RDS che il nodo conserva. Il pannello mostra anche l'elenco ricevuto dei nomi dell'emittente e il RadioText. Il nodo ha anche gli ingressi UECP, brano in corso e orario, spenti per impostazione predefinita, e il suo pannello web indica quali sono accesi; la sottoportante non è ancora generata sul chip. Provato in loopback su un PC, non su una scheda.
+Generazione RDS come apparato autonomo o come sottosistema di un altro nodo, con profili dati base, avanzato e completo su un unico motore in AUDIO-DSP. La piattaforma non è scelta. Oggi ci sono, provati solo con test su PC: i tre profili di dati e il motore RDS di AUDIO-DSP come copia bloccata (gruppi 0A, 2A, 4A, 14A e 14B, uno schedulatore e impostazioni con validazione rigorosa in un formato di testo che NEXUSWAVE-STUDIO modifica). Lo stesso motore alimenta il modulatore di AUDIO-DSP, provato lì in simulazione; questo nodo non genera ancora la sottoportante e nessun ricevitore radio l'ha decodificata. Le impostazioni possono arrivare anche dal server con il comando rds.apply, provato su un nodo simulato; il firmware che lo riceve via MQTT non è mai stato eseguito su una scheda. Per la scheda Waveshare ESP32-P4-ETH il firmware ha anche la rete, le impostazioni dalla porta seriale e gli aggiornamenti firmati (da un pacchetto o da GitHub, entrambi disattivati per impostazione predefinita); non è stato eseguito sulla scheda. Accetta anche un elenco di nomi dell'emittente, e il suo pannello web mostra le impostazioni RDS che il nodo conserva. Il pannello mostra anche l'elenco ricevuto dei nomi dell'emittente e il RadioText. Il nodo ha anche gli ingressi UECP, brano in corso e orario, spenti per impostazione predefinita, e il suo pannello web indica quali sono accesi; la sottoportante non è ancora generata sul chip. Provato in loopback su un PC, non su una scheda. Il pannello web del nodo raggruppa le impostazioni per aree (nodo e rete, pannello e aggiornamenti e, dove il nodo le ha, audio in rete e potenza del trasmettitore), con nomi in otto lingue e un elenco per tutto ciò che si attiva o disattiva; provato su un PC, non su una scheda. Il pannello attiva anche l'orario, gli ingressi del brano in onda e UECP, gli indicatori di traffico, l'ora e la rotazione del nome dell'emittente, e modifica il nome e il RadioText. Le sue impostazioni RDS accettano anche i messaggi sul traffico (TMC) e gli avvisi di emergenza (EWS), entrambi disattivati di fabbrica; il pannello web li attiva e avvia o termina un avviso solo dopo una conferma, e un riavvio non ripristina mai un avviso. Provato solo su un PC, senza ricevitore.
 
 ## Stato del progetto
 
