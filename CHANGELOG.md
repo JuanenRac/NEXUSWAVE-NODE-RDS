@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- The locked copy of the RDS engine is refreshed: `rds.apply` takes `ews_max_min`, the time after which an emergency alarm or test ends by itself (30 minutes as delivered, 0 sets no limit). The time runs with the RDS on air, which the chip does not generate yet.
+
 - Traffic messages (TMC) and emergency warnings (EWS): the locked copy of the RDS engine is refreshed, so `rds.apply` takes their keys; both off as delivered. The web panel switches them and starts or ends a warning after a confirmation. Tried on a PC only, with no receiver.
 
 - Web panel: switches for the timetable, "now playing", UECP, traffic programme and announcement and clock time, the rotation of the station name, and fields for the name and the RadioText, used at once; the next order of the server replaces them. Tried on a PC, not on a board.
