@@ -54,7 +54,7 @@ struct Rds {
     RdsScheduler scheduler{RdsProfile::kFull};
     RdsLive live{scheduler};
     RdsOrders orders{live, store};
-    RdsLinkApp app{orders, &scheduler};
+    RdsLinkApp app{orders, &scheduler, &store};
 };
 
 Rds& rds() {

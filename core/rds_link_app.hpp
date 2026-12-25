@@ -3,7 +3,9 @@
 
 #pragma once
 
+#include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -13,10 +15,32 @@
 
 namespace nexuswave {
 
+// The settings text with the line "key=value" in place of the one that had that key, or added at the end. The keys of a
+// station are whole words at the start of a line: those of the timetable and of other networks begin "slot." and "eon.".
+inline std::string rds_with_key(const std::string& text, const std::string& key, const std::string& value) {
+    std::string out;
+    bool found = false;
+    for (std::size_t at = 0; at < text.size();) {
+        const std::size_t end = text.find('\n', at);
+        std::string line = text.substr(at, end == std::string::npos ? std::string::npos : end - at);
+        at = end == std::string::npos ? text.size() : end + 1;
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (line.compare(0, key.size() + 1, key + "=") == 0) {
+            line = key + "=" + value;
+            found = true;
+        }
+        out += line + "\n";
+    }
+    if (!found) out += key + "=" + value + "\n";
+    return out;
+}
+
 class RdsLinkApp : public NodeApp {
 public:
     // scheduler: the one the orders write to; without it the panel shows nothing of this node.
-    explicit RdsLinkApp(RdsOrders& orders, const RdsScheduler* scheduler = nullptr) : orders_(orders), scheduler_(scheduler) {}
+    // store: where the orders keep the settings; without it the panel switches nothing.
+    explicit RdsLinkApp(RdsOrders& orders, const RdsScheduler* scheduler = nullptr, RdsStore* store = nullptr)
+        : orders_(orders), scheduler_(scheduler), store_(store) {}
 
     // Held while the settings are read or changed; the task of the TCP inputs takes it too.
     std::mutex& guard() { return mutex_; }
@@ -71,9 +95,57 @@ public:
         return true;
     }
 
+    // What the panel switches: the sources that change what is on air, the traffic flags, the clock time, the rotation of
+    // the name and the two texts. They show the settings kept in the node, which the server's next order replaces. None
+    // until the node has settings.
+    std::vector<PanelControl> panel_controls() override {
+        const std::lock_guard<std::mutex> lock(mutex_);
+        RdsConfig config;
+        std::string text;
+        if (!kept(text, config)) return {};
+        const auto toggle = [](const char* name, bool on) { return PanelControl{name, "switch", on ? "1" : "0", {}}; };
+        return {toggle("schedule", config.schedule),
+                toggle("now_playing", config.inputs.now_playing),
+                toggle("uecp", config.inputs.uecp),
+                toggle("tp", config.tp),
+                toggle("ta", config.ta),
+                toggle("clock", config.clock),
+                {"ps_mode", "choice", config.framed ? "frames" : config.scroll ? "scroll" : "static", {"static", "scroll", "frames"}},
+                {"ps", "text", config.ps, {}},
+                {"radiotext", "text", config.radio_text, {}}};
+    }
+
+    // One function at a time, with the rules of an order of the server: kept first, then in use.
+    std::string set_control(const std::string& name, const std::string& value) override {
+        static const char* const kNames[] = {"schedule", "now_playing", "uecp", "tp", "ta", "clock", "ps_mode", "ps", "radiotext"};
+        bool known = false;
+        for (const char* one : kNames) known = known || std::strcmp(one, name.c_str()) == 0;
+        if (!known) return "unknown_control";
+        // A value is one line of the settings.
+        if (value.find_first_of("\r\n") != std::string::npos) return "invalid_value";
+        const std::lock_guard<std::mutex> lock(mutex_);
+        RdsConfig config;
+        std::string text;
+        if (!kept(text, config)) return "no_settings";
+        std::string refusal;
+        for (const RdsAnswer& answer : orders_.handle({"rds.apply", rds_with_key(text, name, value), UINT64_MAX})) {
+            refusal = answer.result == "nack" || answer.result == "failed" ? answer.reason : std::string();
+        }
+        return refusal;
+    }
+
 private:
+    // The settings as they are kept, without what the timetable and the inputs put over them.
+    bool kept(std::string& text, RdsConfig& config) {
+        if (store_ == nullptr || !store_->load(text)) return false;
+        const RdsParseResult read = rds_parse(text);
+        config = read.config;
+        return read.ok;
+    }
+
     RdsOrders& orders_;
     const RdsScheduler* scheduler_;
+    RdsStore* store_;
     std::mutex mutex_;
 };
 

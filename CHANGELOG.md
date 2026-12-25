@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Web panel: switches for the timetable, "now playing", UECP, traffic programme and announcement and clock time, the rotation of the station name, and fields for the name and the RadioText, used at once; the next order of the server replaces them. Tried on a PC, not on a board.
+- Common base copied from NEXUSWAVE-FIRMWARE: the settings of the web panel are grouped by area, with names in eight languages and lists for what is on or off.
+
 ## [0.0.5] - Scheduled RDS and free groups
 
 - README (eight languages): the UECP, now playing and timetable inputs, the free groups and the number of automated tests.
