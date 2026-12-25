@@ -14,6 +14,8 @@
 #include <vector>
 
 #include "rds_charset.hpp"
+#include "rds_ews.hpp"
+#include "rds_tmc.hpp"
 
 namespace nexuswave::dsp {
 
@@ -150,6 +152,8 @@ struct RdsConfig {
     bool schedule = false;                  // the timetable of slots is followed
     std::vector<RdsSlot> slots;             // the first one that is on and holds now is the one used
     RdsInputs inputs;
+    RdsTmc tmc;  // traffic message channel (groups 3A and 8A)
+    RdsEws ews;  // emergency warnings (groups 1A and 9A, programme types 30 and 31)
 };
 
 // The groups a station may fill itself: those the engine does not build from the settings. 0, 2, 4A, 10A, 14 and 15
@@ -157,12 +161,14 @@ struct RdsConfig {
 inline bool rds_free_type_allowed(const RdsConfig& config, int type, bool version_b) {
     switch (type) {
         case 1:
-            return version_b || (config.ecc < 0 && config.lic < 0);
+            return version_b || (config.ecc < 0 && config.lic < 0 && !(config.ews.on && config.ews.id >= 0));
+        case 8:  // TMC travels in 8A
+            return version_b || !config.tmc.on;
+        case 9:  // emergency warnings travel in 9A
+            return version_b || !config.ews.on;
         case 5:
         case 6:
         case 7:
-        case 8:
-        case 9:
         case 12:
         case 13:
             return true;
@@ -336,6 +342,12 @@ inline std::vector<std::string> rds_validate(const RdsConfig& config) {
         inputs.now_playing_hold < 0 || inputs.now_playing_hold > kRdsMaxHoldSeconds) {
         add("now_playing_invalid");
     }
+    if (!rds_tmc_service_valid(config.tmc)) add("tmc_invalid");
+    if (config.tmc.messages.size() > kRdsMaxTmcMessages) add("tmc_message_invalid");
+    for (const RdsTmcMessage& message : config.tmc.messages) {
+        if (!rds_tmc_message_valid(message)) add("tmc_message_invalid");
+    }
+    if (!rds_ews_valid(config.ews)) add("ews_invalid");
     std::set<std::uint16_t> seen;
     bool other_traffic = false;
     for (const RdsOtherNetwork& other : config.other_networks) {
@@ -554,9 +566,70 @@ inline bool apply_input_key(RdsInputs& inputs, const std::string& key, const std
     return false;
 }
 
+inline bool apply_tmc_key(RdsTmc& tmc, const std::string& key, const std::string& value) {
+    if (key == "tmc") return read_flag(value, tmc.on);
+    if (key == "tmc_ltn") return read_number(value, -999, 999, tmc.ltn);
+    if (key == "tmc_sid") return read_number(value, -999, 999, tmc.sid);
+    if (key == "tmc_afi") return read_flag(value, tmc.afi);
+    if (key == "tmc_scope") { tmc.scope = value; return true; }
+    if (key == "tmc_gap") return read_number(value, -999, 999, tmc.gap);
+    if (key == "tmc_repeat") return read_number(value, -999, 999, tmc.repeat);
+    if (key == "tmc_provider") { tmc.provider = value; return true; }
+    return false;
+}
+
+// "LOCATION:EVENT:+EXTENT:DURATION:DIVERSION" and then any number of ":LABEL=VALUE", all in decimal.
+inline bool read_tmc_message(const std::string& text, RdsTmcMessage& message) {
+    const std::vector<std::string> parts = split(text, ':');
+    if (parts.size() < 5 || parts[2].size() != 2 || (parts[2][0] != '+' && parts[2][0] != '-') ||
+        !read_number(parts[0], 0, 99999, message.location) || !read_number(parts[1], 0, 99999, message.event) ||
+        !read_number(parts[2].substr(1), 0, 9, message.extent) || !read_number(parts[3], 0, 9, message.duration) ||
+        !read_flag(parts[4], message.diversion)) {
+        return false;
+    }
+    message.negative = parts[2][0] == '-';
+    for (std::size_t i = 5; i < parts.size(); ++i) {
+        const std::vector<std::string> sides = split(parts[i], '=');
+        RdsTmcField field;
+        if (sides.size() != 2 || !read_number(sides[0], 0, 15, field.label) || !read_number(sides[1], 0, 99999, field.value) ||
+            message.fields.size() > 4 * 28 / 4) {
+            return false;
+        }
+        message.fields.push_back(field);
+    }
+    return true;
+}
+
+inline bool apply_ews_key(RdsEws& ews, const std::string& key, const std::string& value) {
+    if (key == "ews") return read_flag(value, ews.on);
+    if (key == "ews_id") {
+        // Three hexadecimal digits, or nothing.
+        std::uint16_t read = 0;
+        ews.id = -1;
+        if (value.empty()) return true;
+        if (value.size() != 3 || !read_pi("0" + value, read)) return false;
+        ews.id = read;
+        return true;
+    }
+    if (key == "ews_alarm") {
+        ews.alarm = value == "alarm" ? RdsAlarm::kAlarm : value == "test" ? RdsAlarm::kTest : RdsAlarm::kOff;
+        return value == "off" || value == "test" || value == "alarm";
+    }
+    return false;
+}
+
+// "BB:CCCC:DDDD": the five bits of block B and blocks C and D, in hexadecimal.
+inline bool read_ews_message(const std::string& text, RdsEwsMessage& message) {
+    const std::vector<std::string> parts = split(text, ':');
+    return parts.size() == 3 && read_byte(parts[0], message.bits) && message.bits <= 31 && read_word(parts[1], message.c) &&
+           read_word(parts[2], message.d);
+}
+
 inline bool apply_key(RdsConfig& config, const std::string& key, const std::string& value) {
     int number = 0;
     if (key == "schedule") return read_flag(value, config.schedule);
+    if (key.rfind("tmc", 0) == 0) return apply_tmc_key(config.tmc, key, value);
+    if (key.rfind("ews", 0) == 0) return apply_ews_key(config.ews, key, value);
     if (key.rfind("uecp", 0) == 0 || key.rfind("now_playing", 0) == 0) return apply_input_key(config.inputs, key, value);
     if (key == "ptyn") { config.ptyn = value; return true; }
     if (key == "ecc") { config.ecc = -1; return value.empty() || read_byte(value, config.ecc); }
@@ -662,6 +735,19 @@ inline RdsParseResult rds_parse(const std::string& text) {
             RdsFreeGroup group;
             if (result.config.free_groups.size() >= kRdsMaxFreeGroups || !rds_detail::read_free_group(value, group)) return result;
             result.config.free_groups.push_back(group);
+        } else if (key == "tmc_message") {
+            // Repeated, one line for each message, like ews_message.
+            RdsTmcMessage message;
+            if (result.config.tmc.messages.size() >= kRdsMaxTmcMessages || !rds_detail::read_tmc_message(value, message)) {
+                return result;
+            }
+            result.config.tmc.messages.push_back(message);
+        } else if (key == "ews_message") {
+            RdsEwsMessage message;
+            if (result.config.ews.messages.size() >= kRdsMaxEwsMessages || !rds_detail::read_ews_message(value, message)) {
+                return result;
+            }
+            result.config.ews.messages.push_back(message);
         } else if (key == "oda") {
             RdsOda oda;
             if (result.config.oda.size() >= kRdsMaxOda || !rds_detail::read_oda(value, oda)) return result;

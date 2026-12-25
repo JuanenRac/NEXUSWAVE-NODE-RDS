@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Traffic messages (TMC) and emergency warnings (EWS): the locked copy of the RDS engine is refreshed, so `rds.apply` takes their keys; both off as delivered. The web panel switches them and starts or ends a warning after a confirmation. Tried on a PC only, with no receiver.
+
 - Web panel: switches for the timetable, "now playing", UECP, traffic programme and announcement and clock time, the rotation of the station name, and fields for the name and the RadioText, used at once; the next order of the server replaces them. Tried on a PC, not on a board.
 - Common base copied from NEXUSWAVE-FIRMWARE: the settings of the web panel are grouped by area, with names in eight languages and lists for what is on or off.
 

@@ -112,7 +112,7 @@ static int panel_shows_the_settings() {
     if (!app.panel_view(view) || view.simulated || view.readings.size() != 1 || view.readings[0].value != "none") return 1;
     store.text = "nexuswave-rds=1\npi=E201\nps=NEXUS\n";
     if (!orders.restore() || !app.panel_view(view)) return 1;
-    if (view.readings.size() != 14 || view.readings[1].value != "E201" || view.readings[2].value != "NEXUS") return 1;
+    if (view.readings.size() != 17 || view.readings[1].value != "E201" || view.readings[2].value != "NEXUS") return 1;
     // The list of names that was received is shown in its order, with the RadioText as sent.
     Json arguments;
     if (!parse_json("{\"settings\":\"nexuswave-rds=1\\npi=C201\\nps=NEXUS\\nradiotext=yes\\nps_mode=frames\\nps_frame=2:NEXUS\\nps_frame=3:WAVE\"}", arguments)) return 1;
@@ -144,7 +144,7 @@ static int panel_switches() {
         }
         return std::string("?");
     };
-    CHECK(app.panel_controls().size() == 9 && value("ta") == "0" && value("ps") == "RADIO" && value("ps_mode") == "static");
+    CHECK(app.panel_controls().size() == 12 && value("ta") == "0" && value("ps") == "RADIO" && value("ps_mode") == "static");
     CHECK(app.set_control("ta", "1") == "ta_without_tp" && value("ta") == "0");
     CHECK(app.set_control("tp", "1").empty() && app.set_control("ta", "1").empty() && value("ta") == "1" && scheduler.config().ta);
     CHECK(app.set_control("ps", "NEWS").empty() && scheduler.config().ps == "NEWS");
@@ -159,6 +159,26 @@ static int panel_switches() {
     CHECK(app.set_control("ps", "A\npi=1234") == "invalid_value");
     CHECK(app.set_control("pi", "1234") == "unknown_control");
     CHECK(store.text == before && value("ps") == "NEWS");
+    // Traffic messages and warnings: off as delivered; traffic messages need their location table.
+    CHECK(value("tmc") == "0" && value("ews") == "0" && value("ews_alarm") == "off");
+    CHECK(app.set_control("tmc", "1") == "tmc_invalid");
+    CHECK(app.set_control("ews_alarm", "alarm") == "ews_off");
+    CHECK(app.set_control("ews", "1").empty() && app.set_control("ews_alarm", "maybe") == "ews_invalid");
+    CHECK(app.set_control("ews_alarm", "test").empty() && value("ews_alarm") == "test" && scheduler.config().ews.warning());
+    CHECK(app.set_control("clock", "1").empty() && value("ews_alarm") == "test");  // another change leaves it
+    CHECK(app.set_control("ews", "0").empty() && value("ews_alarm") == "off" && !scheduler.config().ews.warning());
+    CHECK(app.set_control("ews", "1").empty() && value("ews_alarm") == "off");
+    // After a restart the warning is not on air, and changing something else does not bring it back.
+    CHECK(app.set_control("ews_alarm", "alarm").empty());
+    {
+        RdsScheduler after(RdsProfile::kFull);
+        RdsOrders again(after, store);
+        RdsLinkApp fresh(again, &after, &store);
+        CHECK(again.restore() && !after.config().ews.warning());
+        CHECK(fresh.set_control("clock", "0").empty() && !after.config().ews.warning());
+        CHECK(store.text.find("ews_alarm=off") != std::string::npos);
+    }
+    CHECK(app.set_control("ews_alarm", "off").empty());
     store.broken = true;
     CHECK(app.set_control("ta", "0") == "not_saved" && scheduler.config().ta);
     CHECK(rds_with_key("nexuswave-rds=1\r\nslot.ps=A\nps=B\n", "ps", "C") == "nexuswave-rds=1\nslot.ps=A\nps=C\n");

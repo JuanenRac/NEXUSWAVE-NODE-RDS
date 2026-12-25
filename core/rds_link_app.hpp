@@ -35,6 +35,11 @@ inline std::string rds_with_key(const std::string& text, const std::string& key,
     return out;
 }
 
+// The words of the settings text for a warning.
+inline const char* rds_alarm_word(RdsAlarm alarm) {
+    return alarm == RdsAlarm::kAlarm ? "alarm" : alarm == RdsAlarm::kTest ? "test" : "off";
+}
+
 class RdsLinkApp : public NodeApp {
 public:
     // scheduler: the one the orders write to; without it the panel shows nothing of this node.
@@ -84,7 +89,10 @@ public:
                         {"rds_output", flag(!scheduler_->muted()), ""},
                         {"uecp", flag(config.inputs.uecp), ""},
                         {"now_playing", flag(config.inputs.now_playing), ""},
-                        {"schedule", flag(config.schedule), ""}};
+                        {"schedule", flag(config.schedule), ""},
+                        {"tmc", flag(config.tmc.on), ""},
+                        {"ews", flag(config.ews.on), ""},
+                        {"ews_alarm", rds_alarm_word(config.ews.alarm), config.ews.warning() ? "alarm" : ""}};
         if (!config.long_ps.empty()) out.readings.push_back({"long_ps", config.long_ps, ""});
         // The list of names that was received, in its order: each one with the times it is sent before the next.
         out.readings.push_back({"ps_list", flag(config.framed), ""});
@@ -110,6 +118,10 @@ public:
                 toggle("tp", config.tp),
                 toggle("ta", config.ta),
                 toggle("clock", config.clock),
+                toggle("tmc", config.tmc.on),
+                toggle("ews", config.ews.on),
+                // The warning in use, not the kept one: a restart never brings one back.
+                {"ews_alarm", "choice", rds_alarm_word(alarm_in_use()), {"off", "test", "alarm"}},
                 {"ps_mode", "choice", config.framed ? "frames" : config.scroll ? "scroll" : "static", {"static", "scroll", "frames"}},
                 {"ps", "text", config.ps, {}},
                 {"radiotext", "text", config.radio_text, {}}};
@@ -117,7 +129,8 @@ public:
 
     // One function at a time, with the rules of an order of the server: kept first, then in use.
     std::string set_control(const std::string& name, const std::string& value) override {
-        static const char* const kNames[] = {"schedule", "now_playing", "uecp", "tp", "ta", "clock", "ps_mode", "ps", "radiotext"};
+        static const char* const kNames[] = {"schedule", "now_playing", "uecp", "tp", "ta", "clock", "tmc", "ews", "ews_alarm",
+                                             "ps_mode", "ps", "radiotext"};
         bool known = false;
         for (const char* one : kNames) known = known || std::strcmp(one, name.c_str()) == 0;
         if (!known) return "unknown_control";
@@ -127,14 +140,29 @@ public:
         RdsConfig config;
         std::string text;
         if (!kept(text, config)) return "no_settings";
+        if (name == "ews_alarm") {
+            if (value != "off" && value != "test" && value != "alarm") return "ews_invalid";
+            if (value != "off" && !config.ews.on) return "ews_off";
+        }
+        std::string next = rds_with_key(text, name, value);
+        // Changing something else neither starts nor ends a warning, and switching the warnings off ends it.
+        if (name != "ews_alarm") {
+            const bool stop = name == "ews" && value == "0";
+            const RdsAlarm alarm = stop ? RdsAlarm::kOff : alarm_in_use();
+            if (alarm != RdsAlarm::kOff || config.ews.alarm != RdsAlarm::kOff) next = rds_with_key(next, "ews_alarm", rds_alarm_word(alarm));
+        }
         std::string refusal;
-        for (const RdsAnswer& answer : orders_.handle({"rds.apply", rds_with_key(text, name, value), UINT64_MAX})) {
+        for (const RdsAnswer& answer : orders_.handle({"rds.apply", next, UINT64_MAX})) {
             refusal = answer.result == "nack" || answer.result == "failed" ? answer.reason : std::string();
         }
         return refusal;
     }
 
 private:
+    RdsAlarm alarm_in_use() const {
+        return scheduler_ != nullptr && scheduler_->has_settings() ? scheduler_->config().ews.alarm : RdsAlarm::kOff;
+    }
+
     // The settings as they are kept, without what the timetable and the inputs put over them.
     bool kept(std::string& text, RdsConfig& config) {
         if (store_ == nullptr || !store_->load(text)) return false;
