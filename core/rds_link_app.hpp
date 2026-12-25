@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <cstring>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -40,6 +41,14 @@ inline const char* rds_alarm_word(RdsAlarm alarm) {
     return alarm == RdsAlarm::kAlarm ? "alarm" : alarm == RdsAlarm::kTest ? "test" : "off";
 }
 
+// The made-up station of the simulation. It lives apart from the settings of the node and is never kept.
+inline std::string rds_sim_settings(bool traffic) {
+    return std::string("nexuswave-rds=1\npi=C000\nps=SIMULATE\nradiotext=Simulation: nothing is on air\ntp=1\nta=") +
+           (traffic ? "1" : "0") + "\n";
+}
+
+constexpr int kRdsSimGroups = 4;  // groups the simulation makes each time the panel asks
+
 class RdsLinkApp : public NodeApp {
 public:
     // scheduler: the one the orders write to; without it the panel shows nothing of this node.
@@ -51,7 +60,46 @@ public:
     std::mutex& guard() { return mutex_; }
 
     std::vector<std::string> capabilities() override { return {"rds.apply"}; }
-    std::vector<std::string> health_messages() override { return {"subcarrier_not_generated"}; }
+    std::vector<std::string> health_messages() override {
+        const std::lock_guard<std::mutex> lock(mutex_);
+        std::vector<std::string> out = {"subcarrier_not_generated"};
+        if (demo_) out.push_back("simulated_readings");
+        return out;
+    }
+
+    // A made-up station on a scheduler of its own, to try the node with no settings and no server. Off at every start.
+    std::vector<std::string> sim_modes() override { return {"off", "normal", "traffic"}; }
+
+    std::string sim_mode() override {
+        const std::lock_guard<std::mutex> lock(mutex_);
+        return demo_ ? (demo_traffic_ ? "traffic" : "normal") : "off";
+    }
+
+    bool set_sim(const std::string& mode) override {
+        if (mode != "off" && mode != "normal" && mode != "traffic") return false;
+        const std::lock_guard<std::mutex> lock(mutex_);
+        demo_.reset();
+        demo_groups_ = 0;
+        if (mode == "off") return true;
+        demo_traffic_ = mode == "traffic";
+        const RdsParseResult read = rds_parse(rds_sim_settings(demo_traffic_));
+        demo_.emplace(RdsProfile::kFull);
+        if (read.ok && demo_->set_config(read.config).empty()) return true;
+        demo_.reset();
+        return false;
+    }
+
+    // "sim", "sim off|normal|traffic" on the serial port.
+    bool command(const std::string& line, std::string& answer) {
+        if (line != "sim" && line.rfind("sim ", 0) != 0) return false;
+        const std::string word = line.size() > 4 ? line.substr(4) : std::string();
+        if (set_sim(word)) {
+            answer = word == "off" ? "simulation off" : "SIMULATED station on the panel: nothing is on air";
+        } else {
+            answer = "sim off | normal | traffic (a made-up station, not kept after a restart)";
+        }
+        return true;
+    }
 
     bool handle(const NodeOrder& order, std::vector<NodeAnswer>& answers) override {
         if (order.name != "rds.apply") return false;
@@ -67,8 +115,12 @@ public:
 
     // The settings in use. They are what the node holds, not a measurement: the subcarrier is not generated.
     bool panel_view(PanelView& out) override {
-        if (scheduler_ == nullptr) return false;
         const std::lock_guard<std::mutex> lock(mutex_);
+        if (demo_) {
+            simulated(out);
+            return true;
+        }
+        if (scheduler_ == nullptr) return false;
         if (!scheduler_->has_settings()) {
             out.readings = {{"rds_settings", "none", "unknown"}};
             return true;
@@ -159,6 +211,29 @@ public:
     }
 
 private:
+    // What the made-up station holds and the groups its scheduler makes of it.
+    void simulated(PanelView& out) {
+        char last[20] = "-";
+        for (int i = 0; i < kRdsSimGroups; ++i) {
+            const std::optional<RdsGroup> group = demo_->next();
+            if (!group) break;
+            ++demo_groups_;
+            std::snprintf(last, sizeof last, "%04X %04X %04X %04X", static_cast<unsigned>(group->info[0]),
+                          static_cast<unsigned>(group->info[1]), static_cast<unsigned>(group->info[2]),
+                          static_cast<unsigned>(group->info[3]));
+        }
+        const RdsConfig& config = demo_->config();
+        out.simulated = true;
+        out.readings = {{"rds_settings", "simulated", "warn"},
+                        {"pi", "C000", ""},
+                        {"ps", config.ps, ""},
+                        {"radiotext", config.radio_text, ""},
+                        {"tp", config.tp ? "yes" : "no", ""},
+                        {"ta", config.ta ? "yes" : "no", ""},
+                        {"groups_made", std::to_string(demo_groups_), ""},
+                        {"last_group", last, ""}};
+    }
+
     RdsAlarm alarm_in_use() const {
         return scheduler_ != nullptr && scheduler_->has_settings() ? scheduler_->config().ews.alarm : RdsAlarm::kOff;
     }
@@ -175,6 +250,9 @@ private:
     const RdsScheduler* scheduler_;
     RdsStore* store_;
     std::mutex mutex_;
+    std::optional<RdsScheduler> demo_;
+    bool demo_traffic_ = false;
+    std::uint64_t demo_groups_ = 0;
 };
 
 }  // namespace nexuswave

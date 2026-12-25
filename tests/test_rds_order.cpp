@@ -129,6 +129,32 @@ static int panel_shows_the_settings() {
     return blind.panel_view(view) ? 1 : 0;
 }
 
+// The simulation is a made-up station apart from the settings: nothing is kept and nothing of the node changes.
+static int panel_simulation() {
+    MemoryStore store;
+    RdsScheduler scheduler(RdsProfile::kFull);
+    RdsOrders orders(scheduler, store);
+    RdsLinkApp app(orders, &scheduler, &store);
+    PanelView view;
+    CHECK(app.sim_mode() == "off" && app.sim_modes().size() == 3);
+    CHECK(!app.set_sim("other"));
+    CHECK(app.set_sim("normal") && app.sim_mode() == "normal");
+    CHECK(app.panel_view(view) && view.simulated && view.readings.size() == 8);
+    CHECK(view.readings[2].value == "SIMULATE" && view.readings[5].value == "no" && view.readings[6].value == "4");
+    CHECK(view.readings[7].value.rfind("C000 ", 0) == 0);
+    CHECK(app.panel_view(view) && view.readings[6].value == "8");
+    CHECK(app.health_messages().size() == 2);
+    CHECK(!scheduler.has_settings() && store.text.empty());
+    std::string answer;
+    CHECK(app.command("sim traffic", answer) && app.sim_mode() == "traffic");
+    CHECK(app.panel_view(view) && view.readings[5].value == "yes");
+    CHECK(app.command("sim off", answer) && app.sim_mode() == "off");
+    view = PanelView{};
+    CHECK(app.panel_view(view) && !view.simulated && view.readings.size() == 1 && app.health_messages().size() == 1);
+    CHECK(!app.command("identify", answer));
+    return 0;
+}
+
 // The panel switches the functions of the node over the settings it keeps.
 static int panel_switches() {
     MemoryStore store;
@@ -190,7 +216,7 @@ static int panel_switches() {
 }
 
 int main() {
-    if (panel_switches()) return 1;
+    if (panel_simulation() || panel_switches()) return 1;
     if (panel_shows_the_settings()) {
         std::printf("FAIL panel view\n");
         return 1;

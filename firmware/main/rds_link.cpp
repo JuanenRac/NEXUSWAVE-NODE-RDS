@@ -9,6 +9,7 @@
 #include <ctime>
 #include <string>
 
+#include "console.hpp"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
@@ -83,6 +84,7 @@ void inputs_task(void*) {
 
 NodeApp* rds_app() {
     if (rds().orders.restore()) ESP_LOGI(kTag, "the kept RDS settings are in use");
+    node_commands() = [](const std::string& line, std::string& answer) { return rds().app.command(line, answer); };
     return &rds().app;
 }
 
