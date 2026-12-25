@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.0.5] - Scheduled RDS and free groups
+
 - README (eight languages): the UECP, now playing and timetable inputs, the free groups and the number of automated tests.
 - RDS inputs on the node, all off by default and switched by keys of the settings text: UECP and "now playing" over TCP and a timetable of programmes; also free format groups and open data announcements. They are held by the node like the rest of the settings: the subcarrier is still not generated on the chip. Tried with host tests over the loopback of a PC only; not run on a board.
 - Web panel: says whether the RDS output, UECP, "now playing" and the timetable are on.
@@ -12,6 +14,7 @@
 - The web panel shows the RDS settings the node holds (PI, station name, RadioText, programme type, traffic flags, stereo), or that there are none. The subcarrier is still not generated on the chip. Host tests; not run on a board.
 - Common base copied from NEXUSWAVE-FIRMWARE: the web panel has a section with the readings and a new look in white, silver and blue.
 - `docs/RDS.md`: NEXUSWAVE-STUDIO edits the newer keys too.
+
 ## [0.0.4] - RDS data from the server
 
 - The locked copy of the RDS engine is refreshed, so the node takes and sends the programme type name, the country and language codes, the long programme name, RadioText Plus and a sequence of groups (keys `ptyn`, `ecc`, `lic`, `long_ps`, `rtplus_title`, `rtplus_artist`, `sequence`, `docs/RDS.md`). Settings without them behave as before. Host tests only.
