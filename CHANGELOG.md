@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.0.6] - Traffic messages, emergency warnings and a fuller node panel
+
 - The locked copy of the RDS engine is refreshed: `rds.apply` takes `ews_max_min`, the time after which an emergency alarm or test ends by itself (30 minutes as delivered, 0 sets no limit). The time runs with the RDS on air, which the chip does not generate yet.
 
 - Traffic messages (TMC) and emergency warnings (EWS): the locked copy of the RDS engine is refreshed, so `rds.apply` takes their keys; both off as delivered. The web panel switches them and starts or ends a warning after a confirmation. Tried on a PC only, with no receiver.
