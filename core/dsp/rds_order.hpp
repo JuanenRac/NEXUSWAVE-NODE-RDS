@@ -46,7 +46,8 @@ public:
     bool restore() {
         std::string text;
         if (!store_.load(text)) return false;
-        const RdsParseResult read = rds_parse(text);
+        RdsParseResult read = rds_parse(text);
+        read.config.ews.alarm = RdsAlarm::kOff;  // a restart never brings an old warning back on air
         return read.ok && use(read.config);
     }
 

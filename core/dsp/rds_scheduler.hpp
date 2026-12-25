@@ -126,7 +126,24 @@ public:
             frames_changed_ = true;
         }
 
+        const bool was_warning = config_.ews.warning();
+        const RdsAlarm was = config_.ews.alarm;
+        if (!(config.tmc == config_.tmc)) {
+            // Changed messages start over; the one half sent is dropped.
+            tmc_queue_.clear();
+            tmc_at_ = 0;
+        }
         config_ = config;
+        // Free groups that wait and that the new settings keep for themselves are dropped.
+        for (auto it = waiting_.begin(); it != waiting_.end();) {
+            it = rds_free_type_allowed(config_, it->type, it->version_b) ? it + 1 : waiting_.erase(it);
+        }
+        // A warning is said by the programme type of every group, over whatever the settings or the inputs ask for.
+        if (config_.ews.warning()) {
+            config_.pty = config_.ews.alarm == RdsAlarm::kAlarm ? kRdsPtyAlarm : kRdsPtyAlarmTest;
+            if (!was_warning || was != config_.ews.alarm) since_ews_ = kRdsEwsEvery;  // at once
+        }
+        if (config_.ews.on && config_.ews.id >= 0) codes_.emplace_back(7U, static_cast<unsigned>(config_.ews.id));
         // Without clock time the minute is not followed: an old one would look like a minute that just began.
         if (!config_.clock) minute_.reset();
         eon_.clear();
@@ -178,7 +195,14 @@ public:
     // The next group. utc_seconds is the time now, in seconds since 1970-01-01 UTC, or nothing when it is not known.
     std::optional<RdsGroup> next(std::optional<std::uint64_t> utc_seconds = std::nullopt) {
         if (!configured()) return std::nullopt;
+        const RdsGroup group = pick(utc_seconds);
+        ++since_tmc_;  // left at zero after a turn of TMC
+        since_ews_ = (group.info[1] >> 11) == 2U * 9U ? 0 : since_ews_ + 1;  // 2 * type + version
+        return group;
+    }
 
+private:
+    RdsGroup pick(std::optional<std::uint64_t> utc_seconds) {
         // Without the time the minute is not followed: when it comes back, the next group 4A waits for a new minute.
         if (!utc_seconds.has_value()) minute_.reset();
         if (config_.clock && profile_sends(profile_, 4) && utc_seconds.has_value()) {
@@ -189,6 +213,15 @@ public:
             if (edge) {
                 return rds_group_4a(config_.pi, config_.tp, config_.pty, *utc_seconds, config_.clock_offset);
             }
+        }
+
+        // While warning, 9A comes at the start and then once in every few groups, ahead of everything else.
+        if (config_.ews.warning() && !config_.ews.messages.empty() && profile_sends(profile_, 9) &&
+            since_ews_ >= kRdsEwsEvery - 1) {
+            const RdsEwsMessage& message = config_.ews.messages[ews_at_++ % config_.ews.messages.size()];
+            return rds_make_group({config_.pi,
+                                   rds_block_b(9, false, config_.tp, config_.pty, static_cast<unsigned>(message.bits)),
+                                   static_cast<std::uint16_t>(message.c), static_cast<std::uint16_t>(message.d)});
         }
 
         if (!urgent_.empty() && profile_sends(profile_, 14)) {
@@ -205,6 +238,12 @@ public:
             return rds_group_free(config_.pi, config_.tp, config_.pty, group);
         }
         last_waiting_ = false;
+
+        // TMC goes between the groups of the rotation, which it does not move: never more often than its gap says.
+        if (config_.tmc.on && profile_sends(profile_, kRdsTmcGroup) && since_tmc_ >= config_.tmc.gap) {
+            since_tmc_ = -1;
+            return tmc_group();
+        }
 
         if (!config_.sequence.empty()) {
             const int type = config_.sequence[sequence_at_ % config_.sequence.size()];
@@ -229,7 +268,35 @@ public:
         return group.has_value() ? *group : name_group();
     }
 
-private:
+    // The next group of TMC: between two messages, from time to time, the announcement (3A, its two variants in turn) and
+    // the name of the provider; otherwise the groups of each message, each message the times the settings say.
+    RdsGroup tmc_group() {
+        const RdsTmc& tmc = config_.tmc;
+        const std::uint16_t pi = config_.pi;
+        const bool tp = config_.tp;
+        const std::uint8_t pty = config_.pty;
+        const auto words_group = [&](const RdsTmcWords& words) {
+            return rds_make_group({pi, rds_block_b(kRdsTmcGroup, false, tp, pty, words.low), words.c, words.d});
+        };
+        const std::size_t turn = tmc_turn_++;
+        if (tmc_at_ >= tmc_queue_.size()) {
+            tmc_queue_.clear();
+            tmc_at_ = 0;
+            const std::size_t round = turn / kRdsTmcServiceEvery;
+            if (tmc.messages.empty() || round >= tmc_announced_) {
+                tmc_announced_ = round + 1;
+                const bool second = (tmc_announcements_++ & 1U) != 0;
+                const RdsOda oda{kRdsTmcGroup, false, kRdsTmcAid, rds_tmc_announcement(tmc, second ? 1 : 0)};
+                if (second) tmc_queue_ = rds_tmc_provider_words(tmc);
+                return rds_group_3a(pi, tp, pty, oda);
+            }
+            const std::size_t index = tmc_message_++ % tmc.messages.size();
+            const std::vector<RdsTmcWords> words = rds_tmc_words(tmc.messages[index], static_cast<unsigned>(index % 6 + 1));
+            for (int i = 0; i < tmc.repeat; ++i) tmc_queue_.insert(tmc_queue_.end(), words.begin(), words.end());
+        }
+        return words_group(tmc_queue_[tmc_at_++]);
+    }
+
     // The group of that type (version A), or nothing when the settings or the profile have none to send.
     std::optional<RdsGroup> group_of(int type) {
         const std::uint16_t pi = config_.pi;
@@ -385,6 +452,16 @@ private:
 
     std::optional<std::uint64_t> minute_;
     int slot_ = 0;
+
+    std::vector<RdsTmcWords> tmc_queue_;  // what is left of the message being sent
+    std::size_t tmc_at_ = 0;
+    std::size_t tmc_turn_ = 0;
+    std::size_t tmc_announced_ = 0;
+    unsigned tmc_announcements_ = 0;
+    std::size_t tmc_message_ = 0;
+    int since_tmc_ = 0;
+    std::size_t ews_at_ = 0;
+    int since_ews_ = kRdsEwsEvery;
 };
 
 }  // namespace nexuswave::dsp

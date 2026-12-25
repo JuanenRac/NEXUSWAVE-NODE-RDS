@@ -63,6 +63,13 @@ inline const RdsSlot* rds_slot_at(const std::vector<RdsSlot>& slots, int day, in
     return nullptr;
 }
 
+// Whether an IPv4 address (in host byte order) is of a local network: private (10/8, 172.16/12, 192.168/16), link-local
+// (169.254/16) or loopback (127/8). The TCP inputs take no connection from anywhere else.
+inline bool rds_local_address(std::uint32_t address) {
+    return (address >> 24) == 10 || (address >> 24) == 127 || (address >> 20) == 0xAC1 || (address >> 16) == 0xC0A8 ||
+           (address >> 16) == 0xA9FE;
+}
+
 class RdsLive {
 public:
     explicit RdsLive(RdsScheduler& scheduler) : scheduler_(scheduler) {}

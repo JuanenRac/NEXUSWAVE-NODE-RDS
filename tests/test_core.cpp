@@ -39,7 +39,7 @@ static void test_profile_group_matrix() {
 static void test_unknown_group_types_are_never_sent() {
     using nexuswave::profile_sends;
     using nexuswave::RdsProfile;
-    const int types[] = {-1, 5, 6, 8, 16, 31, 100};
+    const int types[] = {-1, 5, 6, 16, 31, 100};
     for (const int type : types) {
         CHECK(!profile_sends(RdsProfile::kBasic, type));
         CHECK(!profile_sends(RdsProfile::kAdvanced, type));
@@ -50,7 +50,7 @@ static void test_unknown_group_types_are_never_sent() {
 static void test_the_station_groups_are_of_the_full_profile() {
     using nexuswave::profile_sends;
     using nexuswave::RdsProfile;
-    for (const int type : {1, 3, 10, 11, 15}) {
+    for (const int type : {1, 3, 8, 9, 10, 11, 15}) {
         CHECK(!profile_sends(RdsProfile::kBasic, type));
         CHECK(!profile_sends(RdsProfile::kAdvanced, type));
         CHECK(profile_sends(RdsProfile::kFull, type));

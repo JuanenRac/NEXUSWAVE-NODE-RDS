@@ -2,8 +2,8 @@
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 //
 // A port is open only while the settings switch its input on. Each input takes one connection; a new one from an allowed
-// address takes the place of the old one. The protocols have no password: allow an address or keep the port inside a
-// trusted network. Tried on a PC only.
+// address takes the place of the old one. Only addresses of a local network are taken; one of them may be given as the only
+// one allowed. The protocols have no password: keep the port inside a trusted network. Tried on a PC only.
 
 #pragma once
 
@@ -134,6 +134,10 @@ private:
         socklen_t length = sizeof peer;
         int fd = accept(input.listener, reinterpret_cast<sockaddr*>(&peer), &length);
         if (fd < 0) return;
+        if (!rds_local_address(ntohl(peer.sin_addr.s_addr))) {
+            ::close(fd);
+            return;
+        }
         if (!input.allow.empty()) {
             in_addr wanted{};
             if (inet_pton(AF_INET, input.allow.c_str(), &wanted) != 1 || wanted.s_addr != peer.sin_addr.s_addr) {

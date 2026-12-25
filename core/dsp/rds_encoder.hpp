@@ -37,12 +37,6 @@ inline std::vector<std::uint16_t> rds_af_pairs(const std::vector<int>& list) {
     return pairs;
 }
 
-// Block B: group type, version, TP, programme type and the five bits of the group.
-inline std::uint16_t rds_block_b(unsigned type, bool version_b, bool tp, unsigned pty, unsigned low) {
-    return static_cast<std::uint16_t>(((type & 0x0FU) << 12) | ((version_b ? 1U : 0U) << 11) | ((tp ? 1U : 0U) << 10) |
-                                      ((pty & 0x1FU) << 5) | (low & 0x1FU));
-}
-
 // The characters of a RadioText as sent: a message shorter than 64 ends with a carriage return and is padded to a
 // whole segment of four. An empty message gives no segment.
 inline std::string rds_radiotext_data(const std::string& codes) {

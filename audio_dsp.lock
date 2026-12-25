@@ -1,19 +1,21 @@
 {
   "source": "NEXUSWAVE-AUDIO-DSP",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "files": {
     "rds_block.hpp": "b425c96b8ff89b89fc5e26168bc752a8f805eff31d3af2cd74b96a0631a539f9",
     "rds_charset.hpp": "b9cec11b05052870545900819e42ed6d24862bb0fa0bd8faba47901c80f42498",
-    "rds_config.hpp": "ef8d394ab4095e097f5ac7e5406fc5b7b0b9efb2d65ccc11c3ed30e660ccfc9f",
-    "rds_encoder.hpp": "9342ed82c8bec6b80439b3880dce9841b7c2cf5233ce5e20450131205ce4fb77",
-    "rds_group.hpp": "00bdb7c1a820cc232f08922f7bd4c6e8f71b65f84af345a17e985744bd2e74c4",
-    "rds_live.hpp": "e852e34d897220d716f921e47278f3a0c1c474c3cb48dc49d405a4306de07ef5",
+    "rds_config.hpp": "abdd5ab672b8f0fb3ce604da56abcc859a49ffd876330140167af1c85ffb4f70",
+    "rds_encoder.hpp": "92fdb6c787a5d9db747136f390b69cd49d73e25313691d31926ffaa89c141a55",
+    "rds_ews.hpp": "a140ac1e0031cf4607a8e28a8c850a553c44aee84858ae021defd0830c996028",
+    "rds_group.hpp": "5b503f1f39cd2aa1bc9ce6ea5fb762b04ba537bea71444a35decc8d5fa891fc2",
+    "rds_live.hpp": "dc33edcb2c47e6b69921fb629f5be28c22c9c4a71c0d04bf7b90cfbe5a51a7a7",
     "rds_modulator.hpp": "1d7896bdef11fce85357c8c999fa82bb84a63aeaa4a750d69250625ece6b0e95",
     "rds_now_playing.hpp": "51b2c29707b4870423b2d87c45830b504be5c9f36750dc7cce3a07164df91234",
-    "rds_order.hpp": "0f2186376a4923c43948b0542b4d9e813879055052c77441ea06f8491d703f76",
-    "rds_profile.hpp": "9c1b6c620955fbb488bdd28c67b87875ed9438686aa26def86a9ba196a7b602f",
-    "rds_scheduler.hpp": "8c727efa5f817d08489f2a6f855671b5033ef5408c0da6c990e6f3303be8cb89",
-    "rds_sockets.hpp": "f502ee1b5b2c2df113f51bd0247daa2afd323a529226b801572f599e08581510",
+    "rds_order.hpp": "4afb13cb9d9aafa20aae3111131e27ba4c53bd9a79415009a136e24c3c4f8a8c",
+    "rds_profile.hpp": "4acdae57f7eb2a9e752e753fdc5243ff9daabd6e95709b95c810ecbc8a5ebb8a",
+    "rds_scheduler.hpp": "982b92cc09930fb6a1134d1da6edef974dec1b570684023c4d11dd08ddc6997a",
+    "rds_sockets.hpp": "066975e7232a520c4ea88330548fc85967891184632c244ced419cfb2e054570",
+    "rds_tmc.hpp": "443a25966b2b9140be9d5c6a61b0b277ed23931617e064ecc12f1dba26620725",
     "rds_uecp.hpp": "a132fb7509632e5a93d30095aac186cf989f9a5043375ed7f5ef567eb5ca89c1"
   }
 }
