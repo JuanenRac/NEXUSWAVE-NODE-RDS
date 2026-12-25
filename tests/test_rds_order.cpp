@@ -62,6 +62,10 @@ struct Recorder : LinkClient {
     }
 };
 
+static bool one_done(const std::vector<RdsAnswer>& answers) {
+    return answers.size() == 2 && answers[1].result == "done";
+}
+
 // The order as the server sends it, through the link of the node.
 static void over_the_link() {
     MemoryStore store;
@@ -125,7 +129,44 @@ static int panel_shows_the_settings() {
     return blind.panel_view(view) ? 1 : 0;
 }
 
+// The panel switches the functions of the node over the settings it keeps.
+static int panel_switches() {
+    MemoryStore store;
+    RdsScheduler scheduler(RdsProfile::kFull);
+    RdsOrders orders(scheduler, store);
+    RdsLinkApp app(orders, &scheduler, &store);
+    CHECK(app.panel_controls().empty());
+    CHECK(app.set_control("ta", "1") == "no_settings");
+    CHECK(one_done(orders.handle(apply("nexuswave-rds=1\npi=C999\nps=RADIO\n"))));
+    const auto value = [&app](const std::string& name) {
+        for (const PanelControl& control : app.panel_controls()) {
+            if (control.name == name) return control.value;
+        }
+        return std::string("?");
+    };
+    CHECK(app.panel_controls().size() == 9 && value("ta") == "0" && value("ps") == "RADIO" && value("ps_mode") == "static");
+    CHECK(app.set_control("ta", "1") == "ta_without_tp" && value("ta") == "0");
+    CHECK(app.set_control("tp", "1").empty() && app.set_control("ta", "1").empty() && value("ta") == "1" && scheduler.config().ta);
+    CHECK(app.set_control("ps", "NEWS").empty() && scheduler.config().ps == "NEWS");
+    CHECK(app.set_control("radiotext", "Hello = world").empty() && value("radiotext") == "Hello = world");
+    CHECK(app.set_control("uecp", "1").empty() && scheduler.config().inputs.uecp);
+    CHECK(app.set_control("uecp", "0").empty() && !scheduler.config().inputs.uecp);
+    // Refused values change nothing, kept or in use.
+    const std::string before = store.text;
+    CHECK(app.set_control("ta", "yes") == "settings_unreadable");
+    CHECK(!app.set_control("ps", "A NAME THAT IS TOO LONG").empty());
+    CHECK(!app.set_control("ps_mode", "frames").empty());
+    CHECK(app.set_control("ps", "A\npi=1234") == "invalid_value");
+    CHECK(app.set_control("pi", "1234") == "unknown_control");
+    CHECK(store.text == before && value("ps") == "NEWS");
+    store.broken = true;
+    CHECK(app.set_control("ta", "0") == "not_saved" && scheduler.config().ta);
+    CHECK(rds_with_key("nexuswave-rds=1\r\nslot.ps=A\nps=B\n", "ps", "C") == "nexuswave-rds=1\nslot.ps=A\nps=C\n");
+    return 0;
+}
+
 int main() {
+    if (panel_switches()) return 1;
     if (panel_shows_the_settings()) {
         std::printf("FAIL panel view\n");
         return 1;

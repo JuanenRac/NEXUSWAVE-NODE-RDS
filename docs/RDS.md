@@ -122,3 +122,6 @@ The protocols have no password: set `uecp_allow` and `now_playing_allow` or keep
 ## Web panel
 
 The panel of the node (off by default, `docs/NODE_BASICS.md`) shows the settings it holds: PI, station name, RadioText, programme type and its name, traffic flags and stereo, or that there are none. They are settings, not measurements: the chip does not generate the subcarrier.
+
+Once the node has settings, a signed-in panel also switches the timetable, the "now playing" and UECP inputs, the traffic programme and announcement flags and the clock time, chooses how the station name turns (fixed, scrolling or the list of names) and edits the name and the RadioText. A change follows the same rules as an order of the server, is kept and is used at once; the next order of the server replaces it. A choice whose data the node does not hold (scrolling without a text, a list without names) is refused. The UECP and "now playing" ports have no password: switch them on only inside a trusted network. Tried on a PC, not on a board.
+
