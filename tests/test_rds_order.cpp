@@ -179,6 +179,10 @@ static int panel_switches() {
         CHECK(store.text.find("ews_alarm=off") != std::string::npos);
     }
     CHECK(app.set_control("ews_alarm", "off").empty());
+    // The time limit of a warning is taken from the settings, and a change on the panel keeps it.
+    CHECK(one_done(orders.handle(apply(store.text + "ews_max_min=15\n"))));
+    CHECK(scheduler.config().ews.max_min == 15);
+    CHECK(app.set_control("clock", "1").empty() && scheduler.config().ews.max_min == 15);
     store.broken = true;
     CHECK(app.set_control("ta", "0") == "not_saved" && scheduler.config().ta);
     CHECK(rds_with_key("nexuswave-rds=1\r\nslot.ps=A\nps=B\n", "ps", "C") == "nexuswave-rds=1\nslot.ps=A\nps=C\n");
