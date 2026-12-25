@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Common base copied from NEXUSWAVE-FIRMWARE: the node has the settings `power_fallback` and `power_fallback_delay_s` (used by a node that controls a transmitter) and the web panel has their texts in eight languages. Host tests only.
+- The locked copy of the RDS engine is refreshed: its TCP inputs refuse a socket that `select()` cannot watch.
+
 ## [0.0.6] - Traffic messages, emergency warnings and a fuller node panel
 
 - The locked copy of the RDS engine is refreshed: `rds.apply` takes `ews_max_min`, the time after which an emergency alarm or test ends by itself (30 minutes as delivered, 0 sets no limit). The time runs with the RDS on air, which the chip does not generate yet.
