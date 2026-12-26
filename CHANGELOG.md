@@ -3,6 +3,9 @@
 ## [Unreleased]
 
 - Project manifest: maturity `functional`, shown by the README files and the banner. Tried with automated tests and simulation, not on real hardware.
+
+## [0.0.8] - RadioText test off air, lists in the JSON field and wider blocked words
+
 - `src test` on the serial port reads the RadioText source once and says what it gave, what would be shown and why not, without putting anything on air.
 - The `field` of a JSON answer may go through lists by the number of the item (`0.now.song`), and an answer that is a list is no longer put on air as if it were a text.
 - The `upper` and `title` letter cases and the blocked words also work with the letters of Latin Extended-A (Czech, Polish, Hungarian and others).
