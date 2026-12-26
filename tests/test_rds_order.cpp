@@ -112,7 +112,7 @@ static int panel_shows_the_settings() {
     if (!app.panel_view(view) || view.simulated || view.readings.size() != 1 || view.readings[0].value != "none") return 1;
     store.text = "nexuswave-rds=1\npi=E201\nps=NEXUS\n";
     if (!orders.restore() || !app.panel_view(view)) return 1;
-    if (view.readings.size() != 17 || view.readings[1].value != "E201" || view.readings[2].value != "NEXUS") return 1;
+    if (view.readings.size() != 19 || view.readings[1].value != "E201" || view.readings[2].value != "NEXUS") return 1;
     // The list of names that was received is shown in its order, with the RadioText as sent.
     Json arguments;
     if (!parse_json("{\"settings\":\"nexuswave-rds=1\\npi=C201\\nps=NEXUS\\nradiotext=yes\\nps_mode=frames\\nps_frame=2:NEXUS\\nps_frame=3:WAVE\"}", arguments)) return 1;
@@ -170,7 +170,7 @@ static int panel_switches() {
         }
         return std::string("?");
     };
-    CHECK(app.panel_controls().size() == 12 && value("ta") == "0" && value("ps") == "RADIO" && value("ps_mode") == "static");
+    CHECK(app.panel_controls().size() == 16 && value("ta") == "0" && value("ps") == "RADIO" && value("ps_mode") == "static");
     CHECK(app.set_control("ta", "1") == "ta_without_tp" && value("ta") == "0");
     CHECK(app.set_control("tp", "1").empty() && app.set_control("ta", "1").empty() && value("ta") == "1" && scheduler.config().ta);
     CHECK(app.set_control("ps", "NEWS").empty() && scheduler.config().ps == "NEWS");
@@ -215,7 +215,134 @@ static int panel_switches() {
     return 0;
 }
 
+static std::string reading(RdsLinkApp& app, const std::string& name) {
+    PanelView view;
+    if (app.panel_view(view)) {
+        for (const PanelReading& one_reading : view.readings) {
+            if (one_reading.name == name) return one_reading.value;
+        }
+    }
+    return "?";
+}
+
+// The groups ahead and who changed the settings last.
+static void panel_tells_more() {
+    MemoryStore store;
+    RdsScheduler scheduler(RdsProfile::kFull);
+    RdsOrders orders(scheduler, store);
+    RdsLinkApp app(orders, &scheduler, &store);
+    NodeOrder order;
+    order.name = "rds.apply";
+    std::vector<NodeAnswer> answers;
+    CHECK(app.handle(order, answers) && reading(app, "last_refused") == "settings_unreadable");
+    Json arguments;
+    CHECK(parse_json("{\"settings\":\"nexuswave-rds=1\\npi=C999\\nps=RADIO\\nradiotext=Hello\\n\"}", arguments));
+    order.arguments = &arguments;
+    order.expires_ms = 2000;
+    CHECK(app.handle(order, answers) && answers.back().result == "done");
+    CHECK(reading(app, "last_change") == "server" && reading(app, "last_refused") == "?");
+
+    // The list is what the node sends next, and asking for it does not move the scheduler.
+    const std::string ahead = reading(app, "next_groups");
+    CHECK(ahead.size() > 8 && reading(app, "next_groups") == ahead);
+    std::string sent;
+    for (int i = 0; i < kRdsPreviewGroups; ++i) sent += (sent.empty() ? "" : " ") + rds_group_name(*scheduler.next());
+    CHECK(sent == ahead && ahead.find("0A") != std::string::npos && ahead.find("2A") != std::string::npos);
+    scheduler.set_muted(true);
+    CHECK(reading(app, "next_groups") == "-");
+    scheduler.set_muted(false);
+
+    CHECK(app.set_control("pty", "40") == "pty_invalid");
+    CHECK(reading(app, "last_refused") == "pty_invalid" && reading(app, "last_change") == "server");
+    CHECK(app.set_control("pty", "10").empty() && scheduler.config().pty == 10);
+    CHECK(reading(app, "last_change") == "panel" && reading(app, "last_refused") == "?");
+    CHECK(app.set_control("ptyn", "Tangos").empty() && scheduler.config().ptyn == "Tangos");
+    CHECK(app.set_control("music", "0").empty() && !scheduler.config().music);
+    CHECK(app.set_control("af", "98.7,101.2").empty() && scheduler.config().af == std::vector<int>({987, 1012}));
+    for (const PanelControl& control : app.panel_controls()) {
+        if (control.name == "af") CHECK(control.value == "98.7,101.2");
+        if (control.name == "pty") CHECK(control.choices.size() == 32 && control.value == "10");
+    }
+    CHECK(!app.set_control("af", "200.0").empty() && scheduler.config().af.size() == 2);
+    CHECK(app.set_control("af", "").empty() && scheduler.config().af.empty());
+}
+
+// The node is set up and changed on the serial port, with no server.
+static void serial_setup() {
+    MemoryStore store;
+    RdsScheduler scheduler(RdsProfile::kFull);
+    RdsOrders orders(scheduler, store);
+    RdsLinkApp app(orders, &scheduler, &store);
+    const auto say = [&app](const std::string& line) {
+        std::string answer;
+        CHECK(app.command(line, answer));
+        return answer;
+    };
+    std::string unused;
+    CHECK(!app.command("rdsx", unused) && !app.command("status", unused));
+    CHECK(say("rds") == "rds_settings=none\n");
+    CHECK(say("rds set ps RADIO").find("begin with rds set pi") != std::string::npos && store.text.empty());
+    CHECK(say("rds set pi 0001") == "not accepted: pi_invalid" && store.text.empty());
+    CHECK(say("rds set pi C999") == "kept and in use: pi=C999");
+    CHECK(say("rds set radiotext On air from the serial port") == "kept and in use: radiotext=On air from the serial port");
+    CHECK(scheduler.config().pi == 0xC999 && scheduler.config().radio_text == "On air from the serial port");
+    CHECK(say("rds set radiotext") == "kept and in use: radiotext=" && scheduler.config().radio_text.empty());
+    CHECK(say("rds").find("pi=C999\n") != std::string::npos && say("rds").find("last_change=serial\n") != std::string::npos);
+    CHECK(say("rds set slot.ps X").find("unknown key") == 0);
+    CHECK(say("rds set ps_frame 2:A").find("unknown key") == 0);
+    CHECK(say("rds erase") == "rds | rds set <key> [value]");
+    CHECK(say("rds set ews_alarm alarm").find("a warning is started") == 0);
+    CHECK(say("rds set ews_alarm off") == "kept and in use: ews_alarm=off");
+    CHECK(say("sim normal").find("SIMULATED") == 0 && say("rds") == "a simulation is on: sim off");
+    CHECK(say("sim off") == "simulation off");
+    // What the serial port kept is in use after a restart.
+    RdsScheduler again(RdsProfile::kFull);
+    CHECK(RdsOrders(again, store).restore() && again.config().pi == 0xC999);
+    RdsLinkApp fresh(orders, &again, &store);
+    CHECK(reading(fresh, "last_change") == "kept");
+}
+
+// A warning held by the node is an alarm of the node.
+static void warning_alarm() {
+    MemoryStore store;
+    RdsScheduler scheduler(RdsProfile::kFull);
+    RdsOrders orders(scheduler, store);
+    RdsLinkApp app(orders, &scheduler, &store);
+    Recorder client;
+    NodeLink link("rds-1", client, app);
+    const auto alarm_events = [&client]() {
+        std::vector<std::string> out;
+        for (const std::string& payload : client.sent) {
+            if (payload.find("rds_emergency_warning") != std::string::npos) out.push_back(payload);
+        }
+        client.sent.clear();
+        return out;
+    };
+    link.tick(1000, 1000);
+    CHECK(alarm_events().empty());
+
+    CHECK(one_done(orders.handle(apply("nexuswave-rds=1\npi=C999\news=1\n"))));
+    CHECK(app.set_control("ews_alarm", "test").empty());
+    link.tick(2000, 2000);
+    std::vector<std::string> events = alarm_events();
+    CHECK(events.size() == 1 && events[0].find("\"severity\":\"warning\"") != std::string::npos &&
+          events[0].find("\"active\":true") != std::string::npos);
+    CHECK(app.set_control("ews_alarm", "alarm").empty());
+    link.tick(3000, 3000);
+    events = alarm_events();
+    CHECK(events.size() == 1 && events[0].find("\"severity\":\"critical\"") != std::string::npos);
+    link.tick(4000, 4000);
+    CHECK(alarm_events().empty());  // said once
+    CHECK(app.set_control("ews_alarm", "off").empty());
+    link.tick(5000, 5000);
+    events = alarm_events();
+    CHECK(events.size() == 1 && events[0].find("\"active\":false") != std::string::npos);
+}
+
 int main() {
+    panel_tells_more();
+    serial_setup();
+    warning_alarm();
     if (panel_simulation() || panel_switches()) return 1;
     if (panel_shows_the_settings()) {
         std::printf("FAIL panel view\n");

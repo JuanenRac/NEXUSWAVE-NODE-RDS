@@ -125,5 +125,15 @@ The panel of the node (off by default, `docs/NODE_BASICS.md`) shows the settings
 
 Once the node has settings, a signed-in panel also switches the timetable, the "now playing" and UECP inputs, the traffic programme and announcement flags and the clock time, chooses how the station name turns (fixed, scrolling or the list of names) and edits the name and the RadioText. A change follows the same rules as an order of the server, is kept and is used at once; the next order of the server replaces it. A choice whose data the node does not hold (scrolling without a text, a list without names, traffic messages without their location table) is refused. Traffic messages (`tmc`) and emergency warnings (`ews`) are switched there too, both off as delivered (keys and rules: `docs/TMC_EWS.md` of NEXUSWAVE-AUDIO-DSP); the warning itself (`ews_alarm`: off, test or alarm) is a separate choice that asks for a confirmation, shows while it is on and does not come back after a restart. It also ends by itself after `ews_max_min` minutes of RDS on air (30 as delivered, 0 sets no limit); the chip does not generate the subcarrier yet, so on this node the time does not run and the warning is ended by the server or on the panel. The UECP and "now playing" ports have no password: switch them on only inside a trusted network. Tried on a PC, not on a board.
 
+A signed-in panel also shows the types of the next 16 groups (worked out on a copy of the scheduler, which does not move), who changed the settings last (`server`, `panel`, `serial` or `kept`, those found at start) and why the last change was refused, and edits the programme type, its name, the music or speech flag and the alternative frequencies.
+
+## Serial port and alarm
+
+`rds` lists what the node holds. `rds set <key> [value]` changes one setting of the station with the rules of an order of the server, keeps it and uses it at once; a value left out empties a text. It takes the keys of the station that have one line (those of the timetable, of other networks and the repeated lines are changed from the server). With nothing kept, the first one is `rds set pi XXXX`. `ews_alarm` only accepts `off` there: a warning is started on the panel or from the server. The serial port has no password: whoever has the cable has the node.
+
+While an emergency warning or its test is held, the node reports the alarm `rds_emergency_warning` (`critical` or `warning`) and clears it when it ends. It is about the settings: the subcarrier is not generated.
+
+## Trying it without settings
+
 To try the node with no settings and no server, a signed-in panel (or `sim normal` / `sim traffic` on the serial port) shows a made-up station with the groups its own scheduler makes. It is marked as simulated, is off at every start, touches no setting of the node and puts nothing on air.
 
