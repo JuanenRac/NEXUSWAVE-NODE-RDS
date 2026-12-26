@@ -125,7 +125,7 @@ The node can read the RadioText by itself, with no server. It is **off from the 
 
 | `type` | `address` | Reads |
 |---|---|---|
-| `http` | `http://a.b.c.d[:port]/path` | status 200 only: a JSON object (`artist`, `title`, `text`, or the member named by `field`, such as `now.title`) or else the first line |
+| `http` | `http://a.b.c.d[:port]/path` | status 200 only: a JSON object (`artist`, `title`, `text`, or the member named by `field`, such as `now.title`, or `0.now.song` through a list by the number of its item) or else the first line |
 | `icy` | `http://a.b.c.d[:port]/path` | the `StreamTitle` of an Icecast or Shoutcast stream |
 | `tcp` | `a.b.c.d:port` | the node connects and reads one line: `artist<TAB>title`, `artist - title` or a text |
 | `file` | a relative name | only in a program on a PC that gives the reader a folder; the node has no files and answers `file_unsupported` |
@@ -140,7 +140,7 @@ Addresses are numbers of a local network (10/8, 172.16/12, 192.168/16, 169.254/1
 | `hold_s` | with no answer for this long, the text is taken away; 0 keeps it | 120 |
 | `template` | empty: the artist and the title go to `now_playing_format` of the station, with RadioText Plus if it is on. Otherwise a text with the placeholders below | empty |
 | `language` | of the names of days and months: `en`, `es`, `de`, `fr`, `it`, `pt-PT`, `ca`, `eu`, `gl`, `nl`, `da`, `sv`, `nb`, `fi`, `et`, `lv`, `lt`, `pl`, `cs`, `sk`, `sl`, `hr`, `hu`, `ro` | `en` |
-| `case` | `keep`, `upper` or `title` (ASCII and Latin-1 letters) | `keep` |
+| `case` | `keep`, `upper` or `title` (ASCII, Latin-1 and Latin Extended-A letters) | `keep` |
 | `strip_brackets` | 1 takes out what is between `()` or `[]` | 0 |
 | `min_chars` | a shorter item is not shown, 0 to 64 | 0 |
 | `block` | up to 8 words separated by commas: an item with one of them is not shown, in capitals or not | empty |
@@ -151,7 +151,7 @@ Placeholders: `{artist}`, `{title}`, `{text}`, `{name}` (of the station), `{time
 
 A text is cleaned before the filters: control characters become blanks, a text that is not UTF-8 is read as Latin-1, typographic quotes and dashes are replaced, and the engine cuts at 64 characters and writes `?` for what RDS does not have. No source changes PI, TA, TP or PTY.
 
-`src` shows the configuration, `state` (`off`, `ok`, `nothing`, `now_playing_off`, `no_connection`, `timeout`, `not_ok`, `unreadable`, `too_long`, `file_unsupported` ...) and `on_air`, the last text given to the engine. Host tests only (`tests/test_rds_sources.cpp`, `tests/test_rds_sources_net.cpp`): not run on a board, no real stream and no receiver.
+`src test` reads the source once, at once, and answers what it gave (`artist`, `title`, `text`), what would be shown (`would_show`) and the `result`; nothing goes on air, so a source can be tried before `now_playing=1`. `src` shows the configuration, `state` (`off`, `ok`, `nothing`, `now_playing_off`, `no_connection`, `timeout`, `not_ok`, `unreadable`, `too_long`, `file_unsupported` ...) and `on_air`, the last text given to the engine. Host tests only (`tests/test_rds_sources.cpp`, `tests/test_rds_sources_net.cpp`): not run on a board, no real stream and no receiver.
 
 The source is not part of `rds.apply`: NEXUSWAVE-SERVER and NEXUSWAVE-STUDIO neither read nor set it, and the live texts of the server are independent. When the server composes the RadioText of a node that also has a source, the "now playing" item of the source rules over it.
 

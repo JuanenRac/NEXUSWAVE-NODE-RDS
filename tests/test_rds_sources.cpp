@@ -255,8 +255,59 @@ static void turns() {
     RdsSources again(live, guard, store, fetcher);
     again.restore();
     CHECK(again.command("src", answer) && answer.find("address=onair.txt\n") != std::string::npos);
-    CHECK(again.command("src help", answer) && answer.rfind("src | src set", 0) == 0);
+    CHECK(again.command("src help", answer) && answer.rfind("src | src test | src set", 0) == 0);
     CHECK(!again.command("sim", answer));
+}
+
+static void lists_of_json() {
+    RdsSourceValue value;
+    CHECK(rds_source_body("[{\"now\":{\"song\":\"Ana - Sol\"}}]", "0.now.song", value) && value.title == "Sol");
+    CHECK(rds_source_body("{\"shows\":[{\"t\":\"A\"},{\"t\":\"B\"}]}", "shows.1.t", value) && value.title == "B");
+    CHECK(!rds_source_body("{\"shows\":[{\"t\":\"A\"}]}", "shows.1.t", value));
+    CHECK(!rds_source_body("{\"shows\":[{\"t\":\"A\"}]}", "shows.first.t", value));
+    CHECK(!rds_source_body("[\"a\",\"b\"]", "", value));
+    // A text that only begins with a bracket stays a text.
+    CHECK(rds_source_body("[live] Ana - Sol\n", "", value) && value.artist == "[live] Ana" && value.title == "Sol");
+}
+
+static void capitals_beyond_latin_one() {
+    RdsSourceConfig config;
+    config.text_case = "upper";
+    RdsSourceValue value;
+    value.title = "\xc5\x99\xc3\xa1" "d \xc5\xbe \xc5\xb1 \xc3\xbf";  // řád ž ű ÿ
+    CHECK(rds_source_filter(config, value));
+    CHECK(value.title == "\xc5\x98\xc3\x81" "D \xc5\xbd \xc5\xb0 \xc5\xb8");  // ŘÁD Ž Ű Ÿ
+    config.text_case = "title";
+    value.title = "\xc4\x8c" "ESK\xc3\x9d \xc4\xb9" "AS";  // ČESKÝ ĹAS
+    CHECK(rds_source_filter(config, value) && value.title == "\xc4\x8c" "esk\xc3\xbd \xc4\xb9" "as");
+    // A blocked word is found whatever its capitals.
+    config.block = {"\xc5\x99\xc3\xa1" "d"};
+    value.title = "\xc5\x98\xc3\x81" "D";
+    CHECK(!rds_source_filter(config, value));
+}
+
+static void try_without_air() {
+    RdsScheduler scheduler(RdsProfile::kFull);
+    RdsLive live(scheduler);
+    std::mutex guard;
+    MemorySourceStore store;
+    FakeFetcher fetcher;
+    RdsSources sources(live, guard, store, fetcher);
+    std::string answer;
+    CHECK(sources.command("src test", answer) && answer.rfind("the source is off", 0) == 0 && fetcher.calls == 0);
+    // The station does not take "now playing": the source can be tried all the same and nothing changes on air.
+    CHECK(live.apply(rds_parse("nexuswave-rds=1\npi=E2C1\nps=NEXUS FM\nradiotext=Station text\n").config).empty());
+    CHECK(sources.command("src set type http", answer) && sources.command("src set address http://192.168.1.20/now", answer));
+    fetcher.answer = http("Ana - Sol");
+    CHECK(sources.command("src test", answer));
+    CHECK(answer == "artist=Ana\ntitle=Sol\ntext=\nwould_show=Ana|Sol\nresult=ok");
+    CHECK(scheduler.config().radio_text == "Station text");
+    CHECK(sources.command("src set template {name}: {title}", answer) && sources.command("src test", answer));
+    CHECK(answer.find("would_show=NEXUS FM: Sol\n") != std::string::npos);
+    CHECK(sources.command("src set block ana", answer) && sources.command("src test", answer));
+    CHECK(answer.find("result=filtered") != std::string::npos);
+    fetcher.error = "no_connection";
+    CHECK(sources.command("src test", answer) && answer == "result=no_connection");
 }
 
 int main() {
@@ -265,6 +316,9 @@ int main() {
     filters_and_pattern();
     configuration();
     turns();
+    lists_of_json();
+    capitals_beyond_latin_one();
+    try_without_air();
     if (failures == 0) std::printf("OK\n");
     return failures == 0 ? 0 : 1;
 }
