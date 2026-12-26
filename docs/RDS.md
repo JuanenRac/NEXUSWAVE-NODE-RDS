@@ -117,7 +117,51 @@ The standard defines the programme service name as a fixed name of the station, 
 
 Over the settings, three inputs can change what the node holds. All are **off** until the settings switch them on: a timetable (`schedule=1` and `slot.*`), "now playing" lines over TCP (`now_playing=1`, port 5402) and UECP over TCP (`uecp=1`, port 5401). Free groups (`free_group`) and open data announcements (`oda`) are settings too. The keys, the rules and the part of UECP that is read are in `docs/LIVE.md` of NEXUSWAVE-AUDIO-DSP.
 
-The protocols have no password: set `uecp_allow` and `now_playing_allow` or keep the node inside a trusted network. The timetable needs the time (`ntp_server`) and does not apply summer time by itself. Reading a file is a function of the PC program only, not of the node. The inputs have been tried on a PC over the loopback (`tests/test_rds_inputs.cpp`), not on a board.
+The protocols have no password: set `uecp_allow` and `now_playing_allow` or keep the node inside a trusted network. The timetable needs the time (`ntp_server`) and does not apply summer time by itself. The engine's own file reading is a function of its PC program only, not of the node. The inputs have been tried on a PC over the loopback (`tests/test_rds_inputs.cpp`), not on a board.
+
+## RadioText from a source outside the node
+
+The node can read the RadioText by itself, with no server. It is **off from the factory**, is set on the serial port and is kept across restarts. What it reads enters the engine as a "now playing" item, so nothing changes on air unless the settings of the station also have `now_playing=1`; while they do not, the source is not even read. That switch also opens the TCP input of "now playing" (port 5402): set `now_playing_allow` or keep the node inside a trusted network.
+
+| `type` | `address` | Reads |
+|---|---|---|
+| `http` | `http://a.b.c.d[:port]/path` | status 200 only: a JSON object (`artist`, `title`, `text`, or the member named by `field`, such as `now.title`) or else the first line |
+| `icy` | `http://a.b.c.d[:port]/path` | the `StreamTitle` of an Icecast or Shoutcast stream |
+| `tcp` | `a.b.c.d:port` | the node connects and reads one line: `artist<TAB>title`, `artist - title` or a text |
+| `file` | a relative name | only in a program on a PC that gives the reader a folder; the node has no files and answers `file_unsupported` |
+
+Addresses are numbers of a local network (10/8, 172.16/12, 192.168/16, 169.254/16, 127/8): no names, no TLS, no password, no redirection. An answer is limited to 16 KiB (a stream to 80 KiB, a TCP line to 512 bytes), with 3 seconds to connect and 5 in all. Put a gateway of your own in front of a source on the Internet.
+
+| `src set <key> [value]` | Meaning | Default |
+|---|---|---|
+| `type` | `off`, `http`, `icy`, `tcp` or `file` | `off` |
+| `address`, `field` | as above | empty |
+| `every_s` | seconds between two readings, 5 to 3600 | 15 |
+| `hold_s` | with no answer for this long, the text is taken away; 0 keeps it | 120 |
+| `template` | empty: the artist and the title go to `now_playing_format` of the station, with RadioText Plus if it is on. Otherwise a text with the placeholders below | empty |
+| `language` | of the names of days and months: `en`, `es`, `de`, `fr`, `it`, `pt-PT`, `ca`, `eu`, `gl`, `nl`, `da`, `sv`, `nb`, `fi`, `et`, `lv`, `lt`, `pl`, `cs`, `sk`, `sl`, `hr`, `hu`, `ro` | `en` |
+| `case` | `keep`, `upper` or `title` (ASCII and Latin-1 letters) | `keep` |
+| `strip_brackets` | 1 takes out what is between `()` or `[]` | 0 |
+| `min_chars` | a shorter item is not shown, 0 to 64 | 0 |
+| `block` | up to 8 words separated by commas: an item with one of them is not shown, in capitals or not | empty |
+| `remove` | up to 8 words taken out of the texts, as written | empty |
+| `replace` | `find=>with` adds one rule (up to 8); without a value removes them all | empty |
+
+Placeholders: `{artist}`, `{title}`, `{text}`, `{name}` (of the station), `{time}` or `{hhmm}`, `{date}`, `{weekday}`, `{wd}` (short) and `{daymonth}`. The time is that of the node (`ntp_server`) with `clock_offset`; while it is not known, a template that names it gives nothing. A template that names the source gives nothing when the source gave nothing.
+
+A text is cleaned before the filters: control characters become blanks, a text that is not UTF-8 is read as Latin-1, typographic quotes and dashes are replaced, and the engine cuts at 64 characters and writes `?` for what RDS does not have. No source changes PI, TA, TP or PTY.
+
+`src` shows the configuration, `state` (`off`, `ok`, `nothing`, `now_playing_off`, `no_connection`, `timeout`, `not_ok`, `unreadable`, `too_long`, `file_unsupported` ...) and `on_air`, the last text given to the engine. Host tests only (`tests/test_rds_sources.cpp`, `tests/test_rds_sources_net.cpp`): not run on a board, no real stream and no receiver.
+
+The source is not part of `rds.apply`: NEXUSWAVE-SERVER and NEXUSWAVE-STUDIO neither read nor set it, and the live texts of the server are independent. When the server composes the RadioText of a node that also has a source, the "now playing" item of the source rules over it.
+
+## Additional carriers (simulation)
+
+Evidence: `simulator`. `core/rds2_sim.hpp` generates, in floating point at 228 kHz, up to three carriers beside the 57 kHz one, at 66.5, 71.25 and 76 kHz (where RDS2 places them), each with its own 1187.5 bit/s shaped and differential bit stream, and receives them again with a coherent receiver. It can carry repeated groups or a file of up to 4096 bytes (a station logo) in groups of **this project's own format**, which is not the file transfer of IEC 62106 RDS2. No conformity is claimed, no receiver has tried it and the chip generates nothing.
+
+On the serial port: `rds2` shows the plan, `rds2 on|off` and `rds2 level <1|2|3> <kHz>` (0 leaves a carrier out). Off at every start and not kept. Each additional carrier takes up to 3.5 kHz of peak deviation, and all the RDS carriers together (with 2.0 kHz for the one at 57 kHz) up to 7.5 kHz. These limits are those of the simulation; the deviation allowed on air is set by the rules of each country.
+
+For the server, Studio and AUDIO-DSP, none of which has this yet: a future order would carry the plan as `rds2.on` (0 or 1) and `rds2.level.1` to `rds2.level.3` (kHz, one decimal), with the same limits, refused by a node that does not offer the capability `rds2.apply`. This node does not offer it.
 
 ## Web panel
 
