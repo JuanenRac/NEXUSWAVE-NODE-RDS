@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.0.7] - Programme data editing on the panel, serial commands and emergency warning alarm
+
 - Common base copied from NEXUSWAVE-FIRMWARE: the node has the setting `audio_link_align` of the IP audio node and the panel names, in eight languages, of the new readings and controls. Host tests only.
 - Web panel of the node: the types of the next 16 groups the settings would send (`0A 2A 0A 14A ...`), taken from a copy of the scheduler so that looking does not move it. Host tests only.
 - Web panel of the node: who changed the RDS settings last (server, panel, serial port or the ones kept at start) and, when a change was refused, why.
