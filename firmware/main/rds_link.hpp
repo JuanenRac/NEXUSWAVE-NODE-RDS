@@ -10,7 +10,7 @@ namespace nexuswave::esp {
 // Puts the kept RDS settings in use and gives what takes new ones from the server. It lives as long as the node.
 NodeApp* rds_app();
 
-// Starts the task of the timetable and of the two TCP inputs (UECP and "now playing"). Call it once, after the network
+// Starts the task of the timetable and of the two TCP inputs (UECP and "now playing"), and that of the RadioText source. Call it once, after the network
 // has been started. The ports are open only while the settings switch their input on.
 void start_rds_inputs();
 

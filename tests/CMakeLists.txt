@@ -31,8 +31,18 @@ add_executable(test_basics test_basics.cpp)
 target_include_directories(test_basics PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../core/base")
 add_test(NAME basics COMMAND test_basics)
 
+# The RadioText sources (parsers, filters, template, turns) with a stand-in for the network.
+add_executable(test_rds_sources test_rds_sources.cpp)
+add_test(NAME rds_sources COMMAND test_rds_sources)
+
+# The additional carriers, generated and received in floating point.
+add_executable(test_rds2 test_rds2.cpp)
+add_test(NAME rds2 COMMAND test_rds2)
+
 # The TCP inputs over the loopback of this computer (BSD sockets, as lwIP on the chip).
 if(UNIX)
   add_executable(test_rds_inputs test_rds_inputs.cpp)
   add_test(NAME rds_inputs COMMAND test_rds_inputs)
+  add_executable(test_rds_sources_net test_rds_sources_net.cpp)
+  add_test(NAME rds_sources_net COMMAND test_rds_sources_net)
 endif()

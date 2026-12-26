@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- RadioText from a source outside the node: an HTTP address (text or JSON), the metadata of an ICY stream, a TCP server, or a file on a PC. Off from the factory, set and kept from the serial port (`src`, `src set <key> [value]`), and on air only while the station also has `now_playing=1`. Local network number addresses only, bounded size and time, no redirection. See `docs/RDS.md`.
+- Filters and template for that source: blocked words, words removed or replaced, brackets taken out, letter case, minimum length, and `{artist}`, `{title}`, `{text}`, `{name}`, `{time}`, `{date}`, `{weekday}`, `{wd}` and `{daymonth}`.
+- Names of days and months of those templates in 24 European languages of the Latin alphabet.
+- Additional carriers at 66.5, 71.25 and 76 kHz in simulation: levels and total deviation budget, generation and coherent reception, and a file in groups of this project's own format (not IEC 62106 RDS2 file transfer). Off at every start; `rds2` on the serial port. Nothing is generated on the chip.
+- README (eight languages) and number of automated tests. Tried with host tests only, not on a board nor with a receiver.
+
 ## [0.0.7] - Programme data editing on the panel, serial commands and emergency warning alarm
 
 - Common base copied from NEXUSWAVE-FIRMWARE: the node has the setting `audio_link_align` of the IP audio node and the panel names, in eight languages, of the new readings and controls. Host tests only.
