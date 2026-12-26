@@ -1,10 +1,17 @@
 # Changelog
 
-## [Unreleased]
-
-- Simulation on the panel and the serial port (`sim off|normal|traffic`), as the other nodes have: a made-up station, marked as simulated, with the groups it makes. Off at every start; the settings of the node are not touched and nothing is on air.
-- Common base copied from NEXUSWAVE-FIRMWARE: with `update_github` on, a button of the web panel looks for a newer release on GitHub at once and says how it went, in eight languages. Host tests only.
-- No update and no roll back starts while the node says that a restart would cut something.
+## [Unreleased]
+
+- Common base copied from NEXUSWAVE-FIRMWARE: the node has the setting `audio_link_align` of the IP audio node and the panel names, in eight languages, of the new readings and controls. Host tests only.
+- Web panel of the node: the types of the next 16 groups the settings would send (`0A 2A 0A 14A ...`), taken from a copy of the scheduler so that looking does not move it. Host tests only.
+- Web panel of the node: who changed the RDS settings last (server, panel, serial port or the ones kept at start) and, when a change was refused, why.
+- Web panel of the node: the programme type (PTY), its name, the music or speech flag and the alternative frequencies are edited too, with the rules of an order of the server.
+- Serial port: `rds` lists what the node holds and `rds set <key> [value]` changes one setting of the station, so that the node is set up with no server (`rds set pi XXXX` first). A warning cannot be started there. Host tests only.
+- An emergency warning or its test held by the node is now the alarm `rds_emergency_warning` of the node (critical or warning), cleared when it ends. The subcarrier is not generated, so nothing is on air.
+
+- Simulation on the panel and the serial port (`sim off|normal|traffic`), as the other nodes have: a made-up station, marked as simulated, with the groups it makes. Off at every start; the settings of the node are not touched and nothing is on air.
+- Common base copied from NEXUSWAVE-FIRMWARE: with `update_github` on, a button of the web panel looks for a newer release on GitHub at once and says how it went, in eight languages. Host tests only.
+- No update and no roll back starts while the node says that a restart would cut something.
 - Web panel of the node: every password field has a button that shows what is typed and hides it again.
 
 - Common base copied from NEXUSWAVE-FIRMWARE: the node has the settings `power_fallback` and `power_fallback_delay_s` (used by a node that controls a transmitter) and the web panel has their texts in eight languages. Host tests only.
