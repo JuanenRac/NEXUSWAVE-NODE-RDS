@@ -35,7 +35,7 @@ GPL-3.0-or-later - see LICENSE
 
 | | |
 |---|---|
-| テスト | 14 (`ctest`, `unittest`) |
+| テスト | 16 (`ctest`, `unittest`) |
 
 ## 概要
 
