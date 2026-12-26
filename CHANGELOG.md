@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Shared project tool: `ctest` runs with `--no-tests=error`, so a test build that registers no test fails instead of passing.
+- The changelog is no longer merged with `merge=union`, which left entries repeated or in the wrong section.
 - RadioText from a source outside the node: an HTTP address (text or JSON), the metadata of an ICY stream, a TCP server, or a file on a PC. Off from the factory, set and kept from the serial port (`src`, `src set <key> [value]`), and on air only while the station also has `now_playing=1`. Local network number addresses only, bounded size and time, no redirection. See `docs/RDS.md`.
 - Filters and template for that source: blocked words, words removed or replaced, brackets taken out, letter case, minimum length, and `{artist}`, `{title}`, `{text}`, `{name}`, `{time}`, `{date}`, `{weekday}`, `{wd}` and `{daymonth}`.
 - Names of days and months of those templates in 24 European languages of the Latin alphabet.
