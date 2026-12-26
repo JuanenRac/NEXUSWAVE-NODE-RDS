@@ -255,7 +255,7 @@ static void turns() {
     RdsSources again(live, guard, store, fetcher);
     again.restore();
     CHECK(again.command("src", answer) && answer.find("address=onair.txt\n") != std::string::npos);
-    CHECK(again.command("src help", answer) && answer.rfind("src | src set", 0) == 0);
+    CHECK(again.command("src help", answer) && answer.rfind("src | src test | src set", 0) == 0);
     CHECK(!again.command("sim", answer));
 }
 

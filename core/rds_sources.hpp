@@ -323,6 +323,7 @@ inline bool rds_source_body(const std::string& body, const std::string& field, R
         out = rds_source_line(node->text);
         return true;
     }
+    if (json.type != Json::Type::kObject) return false;  // a list needs the member to be named
     if (const std::string* artist = json.string_of("artist")) out.artist = *artist;
     if (const std::string* title = json.string_of("title")) out.title = *title;
     if (const std::string* text = json.string_of("text")) out.text = *text;
