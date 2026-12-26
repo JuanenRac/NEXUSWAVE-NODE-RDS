@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- `src test` on the serial port reads the RadioText source once and says what it gave, what would be shown and why not, without putting anything on air.
+- The `field` of a JSON answer may go through lists by the number of the item (`0.now.song`), and an answer that is a list is no longer put on air as if it were a text.
+- The `upper` and `title` letter cases and the blocked words also work with the letters of Latin Extended-A (Czech, Polish, Hungarian and others).
 - Shared project tool: `ctest` runs with `--no-tests=error`, so a test build that registers no test fails instead of passing.
 - The changelog is no longer merged with `merge=union`, which left entries repeated or in the wrong section.
 - RadioText from a source outside the node: an HTTP address (text or JSON), the metadata of an ICY stream, a TCP server, or a file on a PC. Off from the factory, set and kept from the serial port (`src`, `src set <key> [value]`), and on air only while the station also has `now_playing=1`. Local network number addresses only, bounded size and time, no redirection. See `docs/RDS.md`.

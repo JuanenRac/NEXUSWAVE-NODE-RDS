@@ -179,11 +179,26 @@ inline bool code_points(const std::string& text, std::vector<std::uint32_t>& out
     return true;
 }
 
-// Capital and small letters of ASCII and Latin-1; other characters stay as they are.
+// The pairs of Latin Extended-A stand side by side, the capital first: true when c is in a stretch of them and gives
+// whether it is the capital of its pair. Dotted and dotless i (0130, 0131) pair with ASCII letters and are left alone.
+inline bool extended_pair(std::uint32_t c, bool& capital) {
+    if ((c >= 0x100 && c <= 0x12F) || (c >= 0x132 && c <= 0x137) || (c >= 0x14A && c <= 0x177)) capital = (c & 1U) == 0;
+    else if ((c >= 0x139 && c <= 0x148) || (c >= 0x179 && c <= 0x17E)) capital = (c & 1U) == 1;
+    else return false;
+    return true;
+}
+
+// Capital and small letters of ASCII, Latin-1 and Latin Extended-A; other characters stay as they are.
 inline std::uint32_t upper(std::uint32_t c) {
+    bool capital = false;
+    if (extended_pair(c, capital)) return capital ? c : c - 1;
+    if (c == 0xFF) return 0x178;
     return (c >= 'a' && c <= 'z') || (c >= 0xE0 && c <= 0xFE && c != 0xF7) ? c - 0x20 : c;
 }
 inline std::uint32_t lower(std::uint32_t c) {
+    bool capital = false;
+    if (extended_pair(c, capital)) return capital ? c + 1 : c;
+    if (c == 0x178) return 0xFF;
     return (c >= 'A' && c <= 'Z') || (c >= 0xC0 && c <= 0xDE && c != 0xD7) ? c + 0x20 : c;
 }
 
@@ -275,23 +290,33 @@ inline RdsSourceValue rds_source_line(const std::string& line) {
 }
 
 // The text of an HTTP answer: a JSON object (the member named, or "artist", "title" and "text") or else its first line.
+// The member named may go through lists by the number of the item, from 0, as in "0.now.song" or "shows.1.title".
 inline bool rds_source_body(const std::string& body, const std::string& field, RdsSourceValue& out) {
     std::size_t start = body.compare(0, 3, "\xEF\xBB\xBF") == 0 ? 3 : 0;
     start = body.find_first_not_of(" \t\r\n", start);
     out = RdsSourceValue{};
     if (start == std::string::npos) return true;  // nothing is playing
-    if (body[start] != '{') {
+    Json json;
+    // "[" also begins plain texts such as "[live] ...": it is a list only when the whole answer reads as one.
+    const bool parsed = (body[start] == '{' || body[start] == '[') && parse_json(body.substr(start), json);
+    if (!parsed) {
+        if (body[start] == '{') return false;
         out = rds_source_line(body.substr(start));
         return body[start] != '<';  // markup is not read
     }
-    Json json;
-    if (!parse_json(body.substr(start), json)) return false;
     if (!field.empty()) {
         const Json* node = &json;
         for (std::size_t at = 0; node != nullptr && at <= field.size();) {
             std::size_t end = field.find('.', at);
             if (end == std::string::npos) end = field.size();
-            node = node->member(field.substr(at, end - at));
+            const std::string step = field.substr(at, end - at);
+            if (node->type == Json::Type::kArray) {
+                int index = 0;
+                const bool fits = source_detail::whole(step, 0, 9999, index) && static_cast<std::size_t>(index) < node->items.size();
+                node = fits ? node->items[static_cast<std::size_t>(index)].get() : nullptr;
+            } else {
+                node = node->member(step);
+            }
             at = end + 1;
         }
         if (node == nullptr || node->type != Json::Type::kString) return false;
@@ -651,6 +676,10 @@ public:
 
     // One turn, called often from one thread. seconds: the clock given to RdsLive::tick.
     void poll(std::uint64_t seconds, std::optional<std::uint64_t> utc_seconds) {
+        {
+            const std::lock_guard<std::mutex> lock(mutex_);
+            utc_ = utc_seconds;
+        }
         RdsSourceConfig config;
         unsigned generation = 0;
         bool due = false;
@@ -709,12 +738,53 @@ public:
         state("ok");
     }
 
-    // "src", "src help" and "src set <key> [value]" on the serial port.
+    // "src test": reads the source once, now, and says what it gave and what would be shown. Nothing goes on air and it
+    // works also while the station does not take "now playing", so a source can be tried before it is switched on.
+    std::string try_once() {
+        RdsSourceConfig config;
+        std::optional<std::uint64_t> utc;
+        {
+            const std::lock_guard<std::mutex> lock(mutex_);
+            config = config_;
+            utc = utc_;
+        }
+        if (config.type == "off") return "the source is off: src set type http|icy|tcp|file";
+        RdsSourceValue value;
+        bool changed = true;
+        const std::string error = rds_source_fetch(config, fetcher_, value, changed);
+        if (!error.empty()) return "result=" + error;
+        if (!changed) return "result=no_title";
+        std::string name;
+        int offset = 0;
+        {
+            const std::lock_guard<std::mutex> lock(guard_);
+            offset = live_.effective().clock_offset;
+            name = live_.base().long_ps.empty() ? live_.base().ps : live_.base().long_ps;
+        }
+        std::string out = "artist=" + rds_source_clean(value.artist) + "\ntitle=" + rds_source_clean(value.title) +
+                          "\ntext=" + rds_source_clean(value.text) + "\n";
+        if (!rds_source_filter(config, value)) return out + "result=filtered";
+        std::optional<std::uint64_t> local;
+        if (utc) local = *utc + static_cast<std::uint64_t>(static_cast<std::int64_t>(offset) * 1800);
+        std::string line = rds_source_compose(config, value, name, local);
+        if (line.empty()) return out + "result=nothing";
+        if (line[0] == '\t') line.erase(0, 1);
+        for (char& c : line) {
+            if (c == '\t') c = '|';
+        }
+        return out + "would_show=" + line + "\nresult=ok";
+    }
+
+    // "src", "src help", "src test" and "src set <key> [value]" on the serial port.
     bool command(const std::string& line, std::string& answer) {
         static const char* const kUsage =
-            "src | src set <key> [value]\nkeys: type (off|http|icy|tcp|file) address field every_s hold_s template "
+            "src | src test | src set <key> [value]\nkeys: type (off|http|icy|tcp|file) address field every_s hold_s template "
             "language case (keep|upper|title) strip_brackets min_chars block remove replace";
         if (line != "src" && line.rfind("src ", 0) != 0) return false;
+        if (line == "src test") {
+            answer = try_once();
+            return true;
+        }
         const std::lock_guard<std::mutex> lock(mutex_);
         if (line == "src") {
             answer = rds_source_write(config_) + "state=" + state_ + "\non_air=" + shown_ + "\n";
@@ -784,6 +854,7 @@ private:
     }
 
     RdsLive& live_;
+    std::optional<std::uint64_t> utc_;  // the time of the last turn, for "src test"
     std::mutex& guard_;
     RdsSourceStore& store_;
     RdsSourceFetcher& fetcher_;
